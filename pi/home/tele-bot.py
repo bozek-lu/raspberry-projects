@@ -15,6 +15,7 @@ import review
 import receipts
 import banksync
 import piano
+import diet
 import tempfile
 from zoneinfo import ZoneInfo
 
@@ -546,6 +547,59 @@ async def review_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 		else:
 			await query.edit_message_text(f"{review.describe(tx)}\n✅ {cat['name']}", reply_markup=review.remember_button(tx, index))
 
+# --- Catering diet: delivery and meal reminders with a 30-minute snooze ---
+async def diet_reminder(context: ContextTypes.DEFAULT_TYPE):
+	key = context.job.data["key"]
+	today = diet.now().date()
+	if not diet.active(today):
+		return
+	await context.bot.send_message(os.getenv("TELEGRAM_OWNER_ID"), diet.message(key), reply_markup=diet.buttons(key, today))
+
+async def diet_snoozed(context: ContextTypes.DEFAULT_TYPE):
+	key, day = context.job.data["key"], datetime.date.fromisoformat(context.job.data["day"])
+	diet.drop_snooze(key, day)
+	await context.bot.send_message(os.getenv("TELEGRAM_OWNER_ID"), diet.message(key, snoozed=True), reply_markup=diet.buttons(key, day))
+
+def schedule_diet_snooze(job_queue, key, day, at):
+	job_queue.run_once(diet_snoozed, when=at, data={"key": key, "day": day.isoformat()}, name=f"diet:{key}:{day.isoformat()}")
+
+async def diet_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+	query = update.callback_query
+	if not is_owner(update):
+		await query.answer(pandora.NO_ACCESS)
+		return
+	_, action, key, day = query.data.split(":")
+	day = datetime.date.fromisoformat(day)
+	# A tap on an older message must not leave its snooze running
+	for job in context.job_queue.get_jobs_by_name(f"diet:{key}:{day.isoformat()}"):
+		job.schedule_removal()
+	diet.drop_snooze(key, day)
+	if action == "done":
+		await query.answer("Mrrr.")
+		await query.edit_message_text(f"{query.message.text}\n\n{diet.done_text(key)}")
+		return
+	at = diet.now() + datetime.timedelta(minutes=diet.SNOOZE_MINUTES)
+	diet.add_snooze(key, day, at)
+	schedule_diet_snooze(context.job_queue, key, day, at)
+	await query.answer(f"Przypomnę o {at.strftime('%H:%M')}")
+	await query.edit_message_text(f"{query.message.text}\n\n⏰ Przypomnę o {at.strftime('%H:%M')}.")
+
+def restore_diet_snoozes(job_queue):
+	for s in diet.load_snoozes():
+		at = datetime.datetime.fromisoformat(s["at"])
+		day = datetime.date.fromisoformat(s["day"])
+		# Missed during a restart: remind right away, unless it is long gone
+		if at < diet.now() - datetime.timedelta(hours=2):
+			diet.drop_snooze(s["key"], day)
+			continue
+		schedule_diet_snooze(job_queue, s["key"], day, max(at, diet.now() + datetime.timedelta(seconds=10)))
+
+async def diet_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+	if not is_owner(update):
+		await update.message.reply_text(pandora.NO_ACCESS)
+		return
+	await update.message.reply_text(diet.schedule_text())
+
 async def morning_now(update: Update, context: ContextTypes.DEFAULT_TYPE):
 	if not is_owner(update):
 		await update.message.reply_text(pandora.NO_ACCESS)
@@ -633,6 +687,7 @@ async def help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 			"/reminders – lista przypomnień\n"
 			"/morning – poranna wiadomość teraz\n"
 			"/review – sprawdź kategorie ostatnich wydatków\n"
+			"/dieta – godziny przypomnień o cateringu (dostawa i posiłki, z drzemką 30 min)\n"
 			"zdjęcie – zapytam: 🧾 paragon czy 🐱 do albumu (podpis „kot” = od razu do albumu, inny podpis = paragon z tym tytułem)\n"
 			"plik albo PDF – prosto do Paperless i do budżetu (najczytelniejsze paragony)\n"
 			"/lotto – ostatnie losowanie (dodaj 1 2 3 4 5 6 – twoje liczby, usuń – zapomnij je)\n"
@@ -708,6 +763,11 @@ if __name__ == '__main__':
 	application.add_handler(MessageHandler((filters.AUDIO | filters.VOICE) & owner_filter, audio_message))
 	application.add_handler(CallbackQueryHandler(piano_button, pattern=r"^pn:"))
 	application.job_queue.run_repeating(announce_new_songs, interval=60, first=5)
+	application.add_handler(CommandHandler('dieta', diet_command))
+	application.add_handler(CallbackQueryHandler(diet_button, pattern=r"^dt:"))
+	for key, at, *_ in diet.MEALS:
+		application.job_queue.run_daily(diet_reminder, time=at.replace(tzinfo=diet.TZ), data={"key": key}, name=f"diet-daily:{key}")
+	restore_diet_snoozes(application.job_queue)
 	application.add_handler(echo_handler)
 
 	application.run_polling()
