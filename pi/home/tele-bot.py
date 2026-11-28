@@ -553,12 +553,12 @@ async def diet_reminder(context: ContextTypes.DEFAULT_TYPE):
 	today = diet.now().date()
 	if not diet.active(today):
 		return
-	await context.bot.send_message(os.getenv("TELEGRAM_OWNER_ID"), diet.message(key), reply_markup=diet.buttons(key, today))
+	await context.bot.send_message(os.getenv("TELEGRAM_OWNER_ID"), diet.message(key, today), reply_markup=diet.buttons(key, today))
 
 async def diet_snoozed(context: ContextTypes.DEFAULT_TYPE):
 	key, day = context.job.data["key"], datetime.date.fromisoformat(context.job.data["day"])
 	diet.drop_snooze(key, day)
-	await context.bot.send_message(os.getenv("TELEGRAM_OWNER_ID"), diet.message(key, snoozed=True), reply_markup=diet.buttons(key, day))
+	await context.bot.send_message(os.getenv("TELEGRAM_OWNER_ID"), diet.message(key, day, snoozed=True), reply_markup=diet.buttons(key, day))
 
 def schedule_diet_snooze(job_queue, key, day, at):
 	job_queue.run_once(diet_snoozed, when=at, data={"key": key, "day": day.isoformat()}, name=f"diet:{key}:{day.isoformat()}")
