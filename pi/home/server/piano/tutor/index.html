@@ -40,6 +40,7 @@ button.primary { background: var(--right); border-color: var(--right); color: #f
 .seg button:last-child { border-radius: 0 10px 10px 0; }
 .seg button.on { background: var(--right); border-color: var(--right); color: #fff; }
 #tempo { min-width: 64px; opacity: 1; }
+#notes.on { background: var(--right); border-color: var(--right); color: #fff; }
 #status { margin-left: auto; display: flex; gap: 8px; align-items: center; color: var(--dim); max-width: 320px; }
 #dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
 #dot.ok { background: var(--good); }
@@ -133,6 +134,7 @@ button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 	<div class="seg" aria-label="Tempo">
 		<button id="slower" aria-label="Slower">−</button><button id="tempo" disabled>100%</button><button id="faster" aria-label="Faster">+</button>
 	</div>
+	<button id="notes" aria-label="Sheet music" title="Sheet music above the falling notes">♫ Notes</button>
 	<button id="menubtn" aria-label="Options">⚙</button>
 	<select id="dev" aria-label="MIDI device" hidden></select>
 	<div id="status"><span id="dot"></span><span id="device">Starting…</span></div>
@@ -226,7 +228,7 @@ const store = {
 	},
 	set(key, value) { try { localStorage.setItem("tutor." + key, JSON.stringify(value)); } catch { } },
 };
-const settings = Object.assign({ hands: "B", mode: "wait", tempo: 1, sound: false, other: true, countin: true, speedup: false },
+const settings = Object.assign({ hands: "B", mode: "wait", tempo: 1, sound: false, other: true, countin: true, speedup: false, notes: true },
 	store.get("settings", {}));
 
 const lowerBound = (a, x) => { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x) lo = m + 1; else hi = m; } return lo; };
@@ -268,6 +270,7 @@ function parseSMF(buf) {
 			if (status === 0xff) {
 				const type = d.getUint8(p++), len = vlq();
 				if (type === 0x51 && len === 3) events.push({ tick, tempo: (d.getUint8(p) << 16) | (d.getUint8(p + 1) << 8) | d.getUint8(p + 2) });
+				if (type === 0x58 && len >= 2) events.push({ tick, ts: [d.getUint8(p), 2 ** d.getUint8(p + 1)] });
 				if (type === 0x2f) break;
 				p += len;
 			} else if (status === 0xf0 || status === 0xf7) {
@@ -286,6 +289,7 @@ function parseSMF(buf) {
 
 // Hands: channels 1/2 (Pandora's converted songs) or two note tracks (typical piano MIDI) when
 // present, otherwise split at middle C. Notes folded into the 61 keys, drums dropped.
+// For the sheet music each note also gets a start/length quantised to 1/16 (qt in s, qb/ql in quarter notes).
 function buildSong({ div, tracks }) {
 	const tempos = [];
 	tracks.forEach(tr => tr.forEach(e => { if (e.tempo) tempos.push([e.tick, e.tempo]); }));
@@ -301,6 +305,7 @@ function buildSong({ div, tracks }) {
 		while (lo < hi) { const m = (lo + hi + 1) >> 1; if (seg[m][0] <= tick) lo = m; else hi = m - 1; }
 		return seg[lo][1] + (tick - seg[lo][0]) * seg[lo][2] / div / 1e6;
 	};
+	const grid = div / 4;             // 1/16 note
 	const raw = [];
 	tracks.forEach((tr, ti) => {
 		const held = new Map();
@@ -328,14 +333,21 @@ function buildSong({ div, tracks }) {
 		const t = seconds(r.start), end = seconds(r.end);
 		if (t - (seen[n] ?? -1) < 0.01) continue;   // same key twice after folding
 		seen[n] = t;
-		notes.push({ t, d: Math.max(end - t, 0.05), n, h: hand(r), v: Math.max(1, r.vel) });
+		const qs = Math.round(r.start / grid) * grid, qe = Math.max(qs + grid, Math.round(r.end / grid) * grid);
+		notes.push({ t, d: Math.max(end - t, 0.05), n, h: hand(r), v: Math.max(1, r.vel),
+			qt: seconds(qs), qb: qs / div, ql: (qe - qs) / div });
 	}
 	notes.sort((a, b) => a.t - b.t || a.n - b.n);
 	const firstTempo = (tempos.find(([tick]) => tick <= (raw[0]?.start ?? 0)) || tempos[0] || [0, 500000])[1];
+	const duration = notes.reduce((m, x) => Math.max(m, x.t + x.d), 0);
+	let ts = [4, 4];                  // first time signature; changes later in the song are ignored
+	for (const tr of tracks) for (const e of tr) if (e.ts) { ts = e.ts; break; }
+	const barTicks = div * 4 * ts[0] / ts[1], bars = [];
+	for (let k = 0; bars.length < 5000; k++) { const s = seconds(k * barTicks); bars.push(s); if (s > duration) break; }
 	return {
-		notes, starts: notes.map(x => x.t), longest: notes.reduce((m, x) => Math.max(m, x.d), 0),
-		duration: notes.reduce((m, x) => Math.max(m, x.t + x.d), 0),
+		notes, starts: notes.map(x => x.t), longest: notes.reduce((m, x) => Math.max(m, x.d), 0), duration,
 		beat: Math.min(1.5, Math.max(0.3, firstTempo / 1e6)),   // seconds per beat, for the count-in
+		ts, bars,
 	};
 }
 
@@ -1043,7 +1055,7 @@ function refresh() {
 	for (const b of $("hands").children) b.classList.toggle("on", b.dataset.v === settings.hands);
 	for (const b of $("mode").children) b.classList.toggle("on", b.dataset.v === settings.mode);
 	$("tempo").textContent = Math.round(settings.tempo * 100) + "%";
-	for (const id of ["sound", "other", "countin", "speedup"]) $(id).classList.toggle("on", settings[id]);
+	for (const id of ["sound", "other", "countin", "speedup", "notes"]) $(id).classList.toggle("on", settings[id]);
 	$("other").disabled = settings.hands === "B";
 	$("play").textContent = E.playing ? "⏸" : "▶";
 	$("play").disabled = $("restart").disabled = $("loopA").disabled = $("loopB").disabled = !E.song;
@@ -1071,6 +1083,7 @@ $("mode").onclick = e => { if (e.target.dataset.v) configure({ mode: e.target.da
 $("slower").onclick = () => configure({ tempo: settings.tempo - 0.05 });
 $("faster").onclick = () => configure({ tempo: settings.tempo + 0.05 });
 for (const id of ["sound", "other", "countin", "speedup"]) $(id).onclick = () => configure({ [id]: !settings[id] });
+$("notes").onclick = () => { settings.notes = !settings.notes; store.set("settings", settings); refresh(); };
 $("menubtn").onclick = e => { e.stopPropagation(); $("menu").classList.toggle("open"); };
 document.addEventListener("pointerdown", e => { if (!$("menu").contains(e.target) && e.target.id !== "menubtn") $("menu").classList.remove("open"); });
 $("play").onclick = () => { bannerText = null; E.playing ? pause() : play(); };
@@ -1144,7 +1157,7 @@ function frame(now) {
 		ctx.font = `bold ${Math.round(Math.min(W, H) * 0.22)}px system-ui, sans-serif`;
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
-		ctx.fillText(String(Math.min(4, Math.ceil((E.anchor - now) / beat))), W / 2, (H - KH) / 2);
+		ctx.fillText(String(Math.min(4, Math.ceil((E.anchor - now) / beat))), W / 2, (staffH() + H - KH) / 2);
 		ctx.textBaseline = "alphabetic";
 	}
 	const dur = E.song ? E.song.duration : 0;
@@ -1154,7 +1167,7 @@ function frame(now) {
 
 function draw(t) {
 	if (!W) return;
-	const RH = H - KH, pps = RH / WINDOW, sel = HANDS[settings.hands];
+	const ST = staffH(), RH = H - KH, pps = (RH - ST) / WINDOW, sel = HANDS[settings.hands];
 	ctx.fillStyle = "#14161a";
 	ctx.fillRect(0, 0, W, H);
 	ctx.fillStyle = "#1b1e24";        // a lane behind each black key helps find notes
@@ -1164,7 +1177,7 @@ function draw(t) {
 	for (let n = LOW; n <= HIGH; n += 12) { ctx.beginPath(); ctx.moveTo(keys[n].x + .5, 0); ctx.lineTo(keys[n].x + .5, RH); ctx.stroke(); }
 	if (E.loop && E.loop.b !== null) {   // end of the repeated part
 		const y = RH - (E.loop.b - t) * pps;
-		if (y > 0 && y < RH) { ctx.fillStyle = "rgba(255,214,10,.8)"; ctx.fillRect(0, y - 1, W, 2); }
+		if (y > ST && y < RH) { ctx.fillStyle = "rgba(255,214,10,.8)"; ctx.fillRect(0, y - 1, W, 2); }
 	}
 
 	const active = new Map();         // note -> fill colour on the keyboard
@@ -1180,7 +1193,7 @@ function draw(t) {
 			const pad = k.black ? 1 : 2;
 			ctx.globalAlpha = mine ? 1 : 0.22;
 			ctx.fillStyle = handColor(x.h);
-			roundRect(k.x + pad, Math.max(top, -4), k.w - pad * 2, Math.min(bottom, RH) - Math.max(top, -4), 4);
+			roundRect(k.x + pad, Math.max(top, ST - 4), k.w - pad * 2, Math.min(bottom, RH) - Math.max(top, ST - 4), 4);
 			ctx.globalAlpha = 1;
 			if (mine && settings.mode === "play" && x.t <= t && t < x.t + x.d) active.set(x.n, handColor(x.h));
 		}
@@ -1190,6 +1203,7 @@ function draw(t) {
 	}
 	ctx.fillStyle = "rgba(76,155,255,.55)";
 	ctx.fillRect(0, RH - 2, W, 2);
+	if (ST) drawStaff(t, ST, sel);
 
 	const fillFor = n => {
 		if (E.pressed.has(n)) { const ok = E.pressed.get(n); return ok === true ? color.good : ok === false ? color.bad : "#9aa0a6"; }
@@ -1213,6 +1227,204 @@ function draw(t) {
 		ctx.fillStyle = fillFor(n) || "#1a1a1a";
 		ctx.fillRect(k.x, RH, k.w, KH * 0.62);
 	}
+}
+
+// ---------------------------------------------------------------- sheet music (♫ Notes)
+// Grand staff above the falling notes, scrolling left past a fixed playhead: right hand on the treble
+// staff, left hand on the bass staff, notes at their 1/16-quantised times. Sharps only, no key signature,
+// rests or ties. Transcribed songs keep the tempo they were written with, so their bar lines can be off.
+
+const DIA = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];    // diatonic step of each pitch class (sharps)
+const dia = n => Math.floor(n / 12) * 7 + DIA[n % 12];
+const staffGap = () => Math.round(Math.min(11, Math.max(7, H / 62)));
+const staffH = () => settings.notes && E.song ? Math.round(staffGap() * 19.5) : 0;
+
+function drawStaff(t, SH, sel) {
+	const g = staffGap(), song = E.song, clefW = g * 9, head = Math.max(clefW + g * 10, W * 0.24);
+	// x scale: about 9 gaps per beat at the song's first tempo, 3..12 s on screen
+	const span = Math.min(12, Math.max(3, (W - head) / (g * 9) * song.beat));
+	const pxs = (W - head) / span;
+	const staves = [{ bottom: g * 7.5, ref: 64 }, { bottom: g * 16.5, ref: 43 }];   // RIGHT (E4), LEFT (G2)
+	const top = staves[0].bottom - 4 * g, bottom = staves[1].bottom;
+	const yOf = (st, step) => st.bottom - step * g / 2;
+	const lineC = "#4d5566", ink = "#e3e6eb", done = "#5a6170";
+	const hline = (x1, x2, y) => ctx.fillRect(x1, Math.round(y) - 0.6, x2 - x1, 1.2);
+	const back = t - (head - clefW) / pxs;
+
+	ctx.fillStyle = "#1e2128";
+	ctx.fillRect(0, 0, W, SH);
+	ctx.fillStyle = "#2f3440";
+	ctx.fillRect(0, SH - 1, W, 1);
+	ctx.fillStyle = lineC;
+	for (const st of staves) for (let i = 0; i < 5; i++) hline(g * 1.5, W, st.bottom - i * g);
+
+	// bar lines and numbers
+	ctx.font = `${Math.round(g * 1.1)}px system-ui, sans-serif`;
+	ctx.textAlign = "left";
+	for (let k = Math.max(0, upperBound(song.bars, back) - 1); k < song.bars.length; k++) {
+		const x = head + (song.bars[k] - t) * pxs - g * 1.6;
+		if (x > W) break;
+		if (x < clefW) continue;
+		ctx.fillStyle = lineC;
+		ctx.fillRect(Math.round(x), top, 1.5, bottom - top);
+		ctx.fillStyle = "#9aa0a6";
+		ctx.fillText(String(k + 1), x + 4, top - g * 1.2);
+	}
+	// playhead
+	ctx.fillStyle = "rgba(76,155,255,.10)";
+	roundRect(head - g * 1.8, top - g * 2.5, g * 3.6, bottom - top + g * 4, 8);
+	ctx.fillStyle = "rgba(76,155,255,.85)";
+	ctx.fillRect(head - 1.5, top - g * 2.5, 3, bottom - top + g * 4);
+
+	// notes due now: the wait-mode step, or what sounds now in Play along
+	const step = settings.mode === "wait" && E.step < E.steps.length ? E.steps[E.step] : null;
+	const due = x => step ? x.t >= step.t - 1e-6 && x.t - step.t < CHORD_GAP && step.notes.has(x.n)
+		: settings.mode === "play" && E.playing && x.t <= t && t < x.t + x.d;
+
+	// chords: notes of one hand starting on the same 1/16
+	const notes = song.notes, groups = new Map();
+	for (let i = lowerBound(song.starts, back - 1); i < notes.length; i++) {
+		const x = notes[i];
+		if (x.t > t + span + 1) break;
+		const px = head + (x.qt - t) * pxs;
+		if (px < clefW + g || px > W + g) continue;
+		const key = x.h + ":" + x.qb;
+		if (!groups.has(key)) groups.set(key, { h: x.h, px, ql: 0, notes: [] });
+		const gr = groups.get(key);
+		gr.ql = Math.max(gr.ql, x.ql);
+		gr.notes.push(x);
+	}
+	for (const gr of groups.values()) {
+		const st = staves[gr.h], alpha = sel.includes(gr.h) ? 1 : 0.3, x = gr.px;
+		gr.notes.sort((a, b) => a.n - b.n);
+		const sps = gr.notes.map(n => dia(n.n) - dia(st.ref)), lo = sps[0], hi = sps[sps.length - 1];
+		const anyDue = gr.notes.some(due), base = !anyDue && gr.notes[0].qt + 0.02 < t ? done : ink;
+		const ql = gr.ql, whole = ql >= 4, hollow = ql >= 2;
+		const dotted = (ql >= 3 && ql < 4) || (ql >= 1.5 && ql < 2) || (ql >= 0.75 && ql < 1);
+		const flags = ql < 0.5 ? 2 : ql < 1 ? 1 : 0, up = (lo + hi) / 2 < 4;
+		ctx.globalAlpha = alpha;
+		ctx.fillStyle = lineC;
+		for (let k = -2; k >= lo; k -= 2) hline(x - g * 1.1, x + g * 1.1, yOf(st, k));
+		for (let k = 10; k <= hi; k += 2) hline(x - g * 1.1, x + g * 1.1, yOf(st, k));
+		let prev = null;
+		gr.notes.forEach((n, i) => {
+			const sp = sps[i], y = yOf(st, sp), isDue = due(n);
+			const shift = prev !== null && sp - prev === 1 ? (up ? g * 1.25 : -g * 1.25) : 0;   // seconds: other side
+			prev = shift ? null : sp;
+			const hx = x + shift, c = isDue ? (E.struck.has(n.n) ? color.good : handColor(n.h)) : base;
+			if (isDue) {
+				ctx.fillStyle = c;
+				ctx.globalAlpha = alpha * 0.25;
+				ctx.beginPath(); ctx.arc(hx, y, g * 1.25, 0, 7); ctx.fill();
+				ctx.globalAlpha = alpha;
+			}
+			ctx.save();
+			ctx.translate(hx, y);
+			ctx.rotate(-0.35);
+			ctx.beginPath();
+			ctx.ellipse(0, 0, g * 0.66, g * 0.46, 0, 0, 7);
+			if (hollow) { ctx.strokeStyle = c; ctx.lineWidth = Math.max(1.6, g * 0.2); ctx.stroke(); }
+			else { ctx.fillStyle = c; ctx.fill(); }
+			ctx.restore();
+			if (BLACK.has(n.n % 12)) sharp(x - g * 1.9, y, g, c);
+			if (dotted) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + g * 1.3, sp % 2 === 0 ? y - g / 2 : y, g * 0.2, 0, 7); ctx.fill(); }
+		});
+		if (!whole) {
+			const c = anyDue ? handColor(gr.h) : base, sx = up ? x + g * 0.6 : x - g * 0.6, dir = up ? 1 : -1;
+			const y0 = yOf(st, up ? lo : hi), y1 = yOf(st, up ? hi : lo) - dir * g * 3.3;
+			ctx.fillStyle = c;
+			ctx.fillRect(sx - 0.8, Math.min(y0, y1), 1.6, Math.abs(y1 - y0));
+			ctx.strokeStyle = c;
+			ctx.lineWidth = Math.max(1.8, g * 0.22);
+			for (let f = 0; f < flags; f++) {
+				const fy = y1 + dir * f * g * 0.8;
+				ctx.beginPath();
+				ctx.moveTo(sx, fy);
+				ctx.bezierCurveTo(sx + g * 0.1, fy + dir * g * 0.7, sx + g * 1.1, fy + dir * g * 0.9, sx + g * 0.8, fy + dir * g * 2);
+				ctx.stroke();
+			}
+		}
+		ctx.globalAlpha = 1;
+	}
+
+	// fixed clef area over the notes that scrolled past
+	ctx.fillStyle = "#1e2128";
+	ctx.fillRect(0, 0, clefW, SH - 1);
+	ctx.fillStyle = lineC;
+	for (const st of staves) for (let i = 0; i < 5; i++) hline(g * 1.5, clefW, st.bottom - i * g);
+	ctx.fillRect(g * 1.5 - 1, top, 2, bottom - top);
+	trebleClef(g * 3.3, staves[0].bottom - g, g, ink);
+	bassClef(g * 3, staves[1].bottom - 3 * g, g, ink);
+	ctx.fillStyle = ink;
+	ctx.font = `bold ${Math.round(g * 2.1)}px system-ui, sans-serif`;
+	ctx.textAlign = "center";
+	ctx.textBaseline = "middle";
+	for (const st of staves) {
+		ctx.fillText(String(song.ts[0]), clefW - g * 1.6, st.bottom - g * 3);
+		ctx.fillText(String(song.ts[1]), clefW - g * 1.6, st.bottom - g);
+	}
+	ctx.textBaseline = "alphabetic";
+}
+
+function sharp(x, y, g, c) {
+	ctx.fillStyle = c;
+	const w = Math.max(1.3, g * 0.12);
+	ctx.fillRect(x - g * 0.25, y - g * 1.1, w, g * 2.2);
+	ctx.fillRect(x + g * 0.25, y - g * 1.2, w, g * 2.2);
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.transform(1, -0.3, 0, 1, 0, 0);
+	ctx.fillRect(-g * 0.55, -g * 0.45, g * 1.1, g * 0.24);
+	ctx.fillRect(-g * 0.55, g * 0.25, g * 1.1, g * 0.24);
+	ctx.restore();
+}
+
+// Clefs are paths: the musical-symbol characters are missing from some tablet fonts.
+// (x, y) = the clef's line (G4 for treble, F3 for bass), g = staff gap.
+function trebleClef(x, y, g, c) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(g, g);
+	ctx.strokeStyle = ctx.fillStyle = c;
+	ctx.lineCap = "round";
+	ctx.lineWidth = 0.2;
+	ctx.beginPath();
+	ctx.moveTo(0.25, 0.15);
+	ctx.bezierCurveTo(-0.35, 0.2, -0.35, -0.7, 0.3, -0.7);
+	ctx.bezierCurveTo(1.15, -0.7, 1.2, 0.95, 0.15, 0.95);
+	ctx.bezierCurveTo(-1.05, 0.95, -1.15, -0.55, -0.25, -1.45);
+	ctx.bezierCurveTo(0.5, -2.2, 0.95, -3.0, 0.65, -3.85);
+	ctx.bezierCurveTo(0.35, -4.5, -0.35, -3.7, -0.15, -2.6);
+	ctx.lineTo(0.45, 2.3);
+	ctx.bezierCurveTo(0.55, 3.0, -0.35, 3.1, -0.45, 2.5);
+	ctx.stroke();
+	ctx.beginPath();
+	ctx.arc(-0.25, 2.4, 0.3, 0, 7);
+	ctx.fill();
+	ctx.restore();
+}
+
+function bassClef(x, y, g, c) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(g, g);
+	ctx.strokeStyle = ctx.fillStyle = c;
+	ctx.lineCap = "round";
+	ctx.lineWidth = 0.24;
+	ctx.beginPath();
+	ctx.arc(-0.35, 0, 0.36, 0, 7);
+	ctx.fill();
+	ctx.beginPath();
+	ctx.moveTo(-0.6, -0.2);
+	ctx.bezierCurveTo(-0.4, -1.3, 1.5, -1.35, 1.35, 0.2);
+	ctx.bezierCurveTo(1.25, 1.5, 0.1, 2.4, -0.8, 2.8);
+	ctx.stroke();
+	ctx.beginPath();
+	ctx.arc(1.95, -0.5, 0.16, 0, 7);
+	ctx.moveTo(2.11, 0.5);
+	ctx.arc(1.95, 0.5, 0.16, 0, 7);
+	ctx.fill();
+	ctx.restore();
 }
 
 function roundRect(x, y, w, h, r) {

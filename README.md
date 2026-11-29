@@ -54,6 +54,11 @@ key presses, waits for the right keys ("Wait for me") or plays in time at a chos
 - Options (⚙): Guide sound (lit notes muted with CC7 = 0 on channels 1/2 otherwise), Other hand (the hand you
   are not practising, on channel 3), Count-in (4 GM wood-block clicks on channel 10), Speed up (+5% tempo after a
   Play along run with 90% right, up to 100%). A / B on the bottom bar repeat a part of the song.
+- ♫ Notes (top bar, on by default, remembered): sheet music above the falling notes, like Flowkey. Grand
+  staff drawn from the same MIDI (right hand treble, left hand bass), scrolling past a playhead; the notes to
+  play next take the hand colours, played ones dim. Note times are rounded to 1/16 at the file's tempo and
+  time signature; sharps only, no rests or ties. Converted songs keep the transcriber's default 120 BPM, so
+  their bar lines don't match the real beat and fast repeated notes show as 16ths.
 - ☰ Songs: practice minutes (today, week, streak, last 4 weeks); search YouTube by song name ("Piano versions"
   adds "piano") or paste a link, or upload a MIDI/audio file (same code as Pandora: `~/piano.py` and the
   transcriber); 🎯 Accurate sends it to a computer, "Pi…" reveals the Pi buttons; the queue shows which computer
