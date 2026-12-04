@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 from telegram import Update
+from telegram.error import TelegramError
 from telegram.ext import (ApplicationBuilder, CallbackQueryHandler, CommandHandler, ContextTypes, ExtBot, MessageHandler, filters)
 
 load_dotenv()
@@ -555,13 +556,24 @@ async def diet_reminder(context: ContextTypes.DEFAULT_TYPE):
 		return
 	await context.bot.send_message(os.getenv("TELEGRAM_OWNER_ID"), diet.message(key, today), reply_markup=diet.buttons(key, today))
 
+async def delete_diet_message(bot, message_id):
+	# Telegram lets a bot delete its own messages for 48 h; an older or already gone one just stays
+	if not message_id:
+		return
+	try:
+		await bot.delete_message(os.getenv("TELEGRAM_OWNER_ID"), message_id)
+	except TelegramError as e:
+		logging.info(f"Diet message {message_id} not deleted: {e}")
+
 async def diet_snoozed(context: ContextTypes.DEFAULT_TYPE):
 	key, day = context.job.data["key"], datetime.date.fromisoformat(context.job.data["day"])
 	diet.drop_snooze(key, day)
 	await context.bot.send_message(os.getenv("TELEGRAM_OWNER_ID"), diet.message(key, day, snoozed=True), reply_markup=diet.buttons(key, day))
+	# The new reminder replaces the one that was snoozed
+	await delete_diet_message(context.bot, context.job.data.get("message_id"))
 
-def schedule_diet_snooze(job_queue, key, day, at):
-	job_queue.run_once(diet_snoozed, when=at, data={"key": key, "day": day.isoformat()}, name=f"diet:{key}:{day.isoformat()}")
+def schedule_diet_snooze(job_queue, key, day, at, message_id=None):
+	job_queue.run_once(diet_snoozed, when=at, data={"key": key, "day": day.isoformat(), "message_id": message_id}, name=f"diet:{key}:{day.isoformat()}")
 
 async def diet_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 	query = update.callback_query
@@ -575,12 +587,14 @@ async def diet_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 		job.schedule_removal()
 	diet.drop_snooze(key, day)
 	if action == "done":
-		await query.answer("Mrrr.")
-		await query.edit_message_text(f"{query.message.text}\n\n{diet.done_text(key)}")
+		diet.mark_done(key, day)
+		await query.answer(diet.done_text(key))
+		# Done reminders leave the chat; /posilki shows what is eaten
+		await delete_diet_message(context.bot, query.message.message_id)
 		return
 	at = diet.now() + datetime.timedelta(minutes=diet.SNOOZE_MINUTES)
-	diet.add_snooze(key, day, at)
-	schedule_diet_snooze(context.job_queue, key, day, at)
+	diet.add_snooze(key, day, at, query.message.message_id)
+	schedule_diet_snooze(context.job_queue, key, day, at, query.message.message_id)
 	await query.answer(f"Przypomnę o {at.strftime('%H:%M')}")
 	await query.edit_message_text(f"{query.message.text}\n\n⏰ Przypomnę o {at.strftime('%H:%M')}.")
 
@@ -592,13 +606,19 @@ def restore_diet_snoozes(job_queue):
 		if at < diet.now() - datetime.timedelta(hours=2):
 			diet.drop_snooze(s["key"], day)
 			continue
-		schedule_diet_snooze(job_queue, s["key"], day, max(at, diet.now() + datetime.timedelta(seconds=10)))
+		schedule_diet_snooze(job_queue, s["key"], day, max(at, diet.now() + datetime.timedelta(seconds=10)), s.get("message_id"))
 
 async def diet_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 	if not is_owner(update):
 		await update.message.reply_text(pandora.NO_ACCESS)
 		return
 	await update.message.reply_text(diet.schedule_text())
+
+async def meals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+	if not is_owner(update):
+		await update.message.reply_text(pandora.NO_ACCESS)
+		return
+	await update.message.reply_text(diet.meals_text())
 
 async def morning_now(update: Update, context: ContextTypes.DEFAULT_TYPE):
 	if not is_owner(update):
@@ -688,6 +708,7 @@ async def help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 			"/morning – poranna wiadomość teraz\n"
 			"/review – sprawdź kategorie ostatnich wydatków\n"
 			"/dieta – godziny przypomnień o cateringu (dostawa i posiłki, z drzemką 30 min)\n"
+			"/posilki – dzisiejsze posiłki z cateringu i co już zjedzone\n"
 			"zdjęcie – zapytam: 🧾 paragon czy 🐱 do albumu (podpis „kot” = od razu do albumu, inny podpis = paragon z tym tytułem)\n"
 			"plik albo PDF – prosto do Paperless i do budżetu (najczytelniejsze paragony)\n"
 			"/lotto – ostatnie losowanie (dodaj 1 2 3 4 5 6 – twoje liczby, usuń – zapomnij je)\n"
@@ -764,6 +785,7 @@ if __name__ == '__main__':
 	application.add_handler(CallbackQueryHandler(piano_button, pattern=r"^pn:"))
 	application.job_queue.run_repeating(announce_new_songs, interval=60, first=5)
 	application.add_handler(CommandHandler('dieta', diet_command))
+	application.add_handler(CommandHandler('posilki', meals_command))
 	application.add_handler(CallbackQueryHandler(diet_button, pattern=r"^dt:"))
 	for key, at, *_ in diet.MEALS:
 		application.job_queue.run_daily(diet_reminder, time=at.replace(tzinfo=diet.TZ), data={"key": key}, name=f"diet-daily:{key}")

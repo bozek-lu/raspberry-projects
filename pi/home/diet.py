@@ -1,6 +1,8 @@
 """Catering diet reminders: the morning delivery, then each meal, with a 30-minute snooze.
 
-Pending snoozes are kept in a file, so a bot restart does not lose them.
+Pending snoozes and the meals already eaten are kept in a file, so a bot restart does not lose them. Only the
+latest reminder of each meal stays in the chat: a snoozed reminder replaces the one it came from, and "done"
+deletes it; /posilki lists the day's meals with what is done.
 
 Dish names come from pandora_diet_menu.json (not in git): {"YYYY-MM-DD": [{"meal": "Obiad", "name", "kcal",
 "protein", "fat", "carbs", "thermo"}]}. Dietly.pl has no public API and needs a (Google) login, so the file is a
@@ -114,30 +116,103 @@ def done_text(key):
 	return f"{done.split()[0]} {label}: {'odebrana' if key == 'delivery' else 'zjedzone'}. Mrrr."
 
 
-# --- snoozes that survive a restart ---
+# --- state that survives a restart: pending snoozes and the meals already eaten ---
 
-def load_snoozes():
+def load_state():
 	try:
 		with open(STATE_PATH) as f:
-			return json.load(f).get("snoozed", [])
+			state = json.load(f)
 	except (FileNotFoundError, ValueError):
-		return []
+		state = {}
+	state.setdefault("snoozed", [])
+	state.setdefault("done", {})
+	return state
 
 
-def save_snoozes(snoozes):
+def save_state(state):
+	# Only the last week of "done" is worth keeping
+	cutoff = (now().date() - datetime.timedelta(days=7)).isoformat()
+	state["done"] = {d: keys for d, keys in state["done"].items() if d >= cutoff}
 	with open(STATE_PATH + ".tmp", "w") as f:
-		json.dump({"snoozed": snoozes}, f, indent=1)
+		json.dump(state, f, indent=1)
 	os.replace(STATE_PATH + ".tmp", STATE_PATH)
 
 
-def add_snooze(key, day, at):
-	snoozes = [s for s in load_snoozes() if not (s["key"] == key and s["day"] == day.isoformat())]
-	snoozes.append({"key": key, "day": day.isoformat(), "at": at.isoformat()})
-	save_snoozes(snoozes)
+def load_snoozes():
+	return load_state()["snoozed"]
+
+
+def add_snooze(key, day, at, message_id=None):
+	state = load_state()
+	state["snoozed"] = [s for s in state["snoozed"] if not (s["key"] == key and s["day"] == day.isoformat())]
+	state["snoozed"].append({"key": key, "day": day.isoformat(), "at": at.isoformat(), "message_id": message_id})
+	save_state(state)
 
 
 def drop_snooze(key, day):
-	save_snoozes([s for s in load_snoozes() if not (s["key"] == key and s["day"] == day.isoformat())])
+	state = load_state()
+	state["snoozed"] = [s for s in state["snoozed"] if not (s["key"] == key and s["day"] == day.isoformat())]
+	save_state(state)
+
+
+def mark_done(key, day):
+	state = load_state()
+	keys = state["done"].setdefault(day.isoformat(), [])
+	if key not in keys:
+		keys.append(key)
+	save_state(state)
+
+
+def done_keys(day):
+	return load_state()["done"].get(day.isoformat(), [])
+
+
+def day_status_text(day):
+	"""Every reminder of the day with its dish and whether it is done, snoozed or still waiting."""
+	state = load_state()
+	done = state["done"].get(day.isoformat(), [])
+	snoozed = {s["key"]: s for s in state["snoozed"] if s["day"] == day.isoformat()}
+	is_today = day == now().date()
+	lines = []
+	for key, t, label, _, _ in MEALS:
+		extra = ""
+		if key in done:
+			icon = "✅"
+		elif key in snoozed:
+			icon = "⏰"
+			extra = f" (przypomnę o {datetime.datetime.fromisoformat(snoozed[key]['at']).strftime('%H:%M')})"
+		elif is_today and now().time() >= t:
+			icon = "⏳"
+		else:
+			icon = "🕒"
+		m = dish(key, day)
+		name = f": {m['name']} ({m['kcal']} kcal)" if m else ""
+		lines.append(f"{icon} {t.strftime('%H:%M')} {label}{name}{extra}")
+	meals = menu(day)
+	if meals:
+		lines.append(f"Razem {sum(m['kcal'] for m in meals)} kcal")
+	else:
+		lines.append("(menu jeszcze nieznane)")
+	return "\n".join(lines)
+
+
+def upcoming_day():
+	"""Today until its dinner is eaten, then the next catering day; None once the diet is over."""
+	today = now().date()
+	day = max(today, START)
+	while day <= END:
+		if active(day) and (day > today or "dinner" not in done_keys(day)):
+			return day
+		day += datetime.timedelta(days=1)
+	return None
+
+
+def meals_text():
+	day = upcoming_day()
+	if day is None:
+		return "🥗 Dieta się skończyła. Wracamy do dzielenia się moją karmą?"
+	when = "Dziś" if day == now().date() else day.strftime("%d.%m")
+	return f"🥗 {when}:\n{day_status_text(day)}"
 
 
 def schedule_text():
@@ -151,11 +226,7 @@ def schedule_text():
 		status = f"Startuje {START.strftime('%d.%m')}, koniec {END.strftime('%d.%m')}, bez niedziel ({len(left)} dni)."
 	else:
 		status = f"Koniec {END.strftime('%d.%m')}, bez niedziel. Zostało dni: {len(left)}."
-	text = f"🥗 Catering\n{status}\n\n{times}\n\nKażde przypomnienie można odłożyć o {SNOOZE_MINUTES} minut."
-	# Today's boxes, or the next delivery's once today's dinner time has passed
-	upcoming = [d for d in left if d > today or now().time() < MEALS[-1][1]]
-	if upcoming:
-		day = upcoming[0]
-		boxes = day_menu_text(day) or "menu jeszcze nieznane"
-		text += f"\n\n📅 {'Dziś' if day == today else day.strftime('%d.%m')}:\n{boxes}"
+	text = f"🥗 Catering\n{status}\n\n{times}\n\nKażde przypomnienie można odłożyć o {SNOOZE_MINUTES} minut. Lista posiłków: /posilki"
+	if upcoming_day():
+		text += f"\n\n{meals_text()}"
 	return text
