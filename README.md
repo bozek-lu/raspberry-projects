@@ -1,6 +1,13 @@
 # raspberry-projects
 
-Code and config for **homepi** (Raspberry Pi 4, reachable over Tailscale) plus Mac-side helpers.
+Code and config for **homepi**, a Raspberry Pi 4 home server reachable over Tailscale, plus Mac/PC-side helpers.
+
+homepi runs **Pandora** (a Telegram bot for piano songs, receipts, meal reminders and alerts), a Homepage
+dashboard, Home Assistant, Actual budget with bank sync, Paperless for receipts, Vaultwarden, a piano
+tutor for the iPad and nightly encrypted backups. Its always-on screen is an M5Stack Tab5 running the
+firmware from [tab5](https://github.com/bozek-lu/tab5).
+
+![Tab5 showing homepi](https://raw.githubusercontent.com/bozek-lu/tab5/main/docs/dashboard-landscape.png)
 
 | Path | What |
 | --- | --- |
@@ -13,6 +20,7 @@ Code and config for **homepi** (Raspberry Pi 4, reachable over Tailscale) plus M
 | `pi/home/server/piano/tutor/` | Piano tutor for the iPad: page, practice stats, song library (`:8096`, tailnet `:8445`), see below |
 | `tools/piano-convert.py` | Converts the Pi's piano queue on a Mac/PC (`--install`: in the background, automatically) |
 | `pi/sync-filter.txt` | What gets synced; secrets and data are excluded |
+| `pi/home/server/tab5/` | Tailnet pass-through to the [Tab5 dashboard](https://github.com/bozek-lu/tab5) (`:8097`, tailnet `:8446`), see below |
 | `claude-usage-push/` | Mac launchd job pushing Claude usage to the Pi |
 
 ## Piano songs (Pandora)
@@ -46,9 +54,6 @@ Code and config for **homepi** (Raspberry Pi 4, reachable over Tailscale) plus M
 serves `index.html`, the songs and a small API. Addresses: `http://homepi.local:8096` (LAN) and
 `https://homepi.<tailnet>.ts.net:8445` (tailnet, `tailscale serve --bg --https=8445 http://127.0.0.1:8096`).
 
-Tab5 dashboard (separate repo `tab5`): `pi_status.py` writes its state to `tab5.json` for the Homepage tile, and
-`server/tab5/proxy.py` (service `tab5-proxy`, :8097) passes the Tab5's own page through to the tailnet at
-`https://homepi.<tailnet>.ts.net:8446` (`tailscale serve --bg --https=8446 http://127.0.0.1:8097`) for a live view.
 The EZ-310 plugs into the **tablet** (USB-B to USB-C/Lightning cable or Apple camera adapter); the page does the
 tutoring in the browser with Web MIDI: lights the next notes on the light channels (1 = right, 2 = left), reads
 key presses, waits for the right keys ("Wait for me") or plays in time at a chosen tempo ("Play along").
@@ -74,6 +79,44 @@ key presses, waits for the right keys ("Wait for me") or plays in time at a chos
   The unit has `KillMode=process`, so a restart leaves a running Pi conversion alone.
 - Homepage `custom.js`: opened as `homepi.local` (LAN), dashboard links point to the LAN host (plain-http services,
   tutor on `:8096`); Actual, Vaultwarden and Paperless stay on the Tailscale https addresses.
+
+## Tab5 dashboard
+
+The [tab5](https://github.com/bozek-lu/tab5) firmware reads what this Pi collects, and the Pi shows and
+relays the Tab5:
+
+```mermaid
+flowchart LR
+    subgraph pi["homepi: Raspberry Pi 4 (this repo)"]
+        status["pi_status.py<br/>/status/*.json"]
+        glances["Glances API"]
+        songs["Piano song server :8095"]
+        homepage["Homepage dashboard"]
+        proxy["Tab5 proxy :8097<br/>tailnet :8446"]
+        pandora["Pandora Telegram bot"]
+    end
+    tab5["Tab5 (tab5 repo)<br/>tab5.local"]
+    phone["Phone / laptop<br/>at home or on Tailscale"]
+
+    status -- "status, weather, budget, diet,<br/>Lotto, receipts, devices" --> tab5
+    glances -- "CPU, memory, containers" --> tab5
+    songs -- "songs.json" --> tab5
+    pandora -- "writes" --> status
+    tab5 -- "status.json: battery, Wi-Fi, camera" --> status
+    status -- "tab5.json" --> homepage
+    homepage -- "Tab5 tile link" --> phone
+    phone -- "view-only screen, live camera" --> proxy
+    proxy --> tab5
+```
+
+- `pi_status.py` writes `/status/*.json` every minute (status, weather, budget, diet, Lotto, receipts,
+  devices); the Tab5 reads them, plus Glances and `:8095/songs.json`.
+- It also reads `http://tab5.local/status.json` into `tab5.json` for the Homepage **Tab5** tile.
+- `server/tab5/proxy.py` (service `tab5-proxy`, :8097) passes the Tab5's own page through to the tailnet at
+  `https://homepi.<tailnet>.ts.net:8446` (`tailscale serve --bg --https=8446 http://127.0.0.1:8097`): its live
+  screen (view-only) and front camera, streamed as it arrives. The camera needs no key, only the LAN and the
+  tailnet reach it; the Tab5 turns red while someone watches and can be locked only on the device.
+- Homepage `custom.js` points the Tab5 tile at `http://tab5.local/` when the dashboard is opened at home.
 
 ## Workflow
 
