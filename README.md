@@ -96,14 +96,19 @@ flowchart LR
         pandora["Pandora Telegram bot"]
     end
     tab5["Tab5 (tab5 repo)<br/>tab5.local"]
+    gh["GitHub Actions<br/>release firmware-latest"]
     phone["Phone / laptop<br/>at home or on Tailscale"]
 
     status -- "status, weather, budget, diet,<br/>Lotto, receipts, devices" --> tab5
     glances -- "CPU, memory, containers" --> tab5
     songs -- "songs.json" --> tab5
-    pandora -- "writes" --> status
     tab5 -- "status.json: battery, Wi-Fi, camera" --> status
     status -- "tab5.json" --> homepage
+    tab5 -- "events.json: camera watched,<br/>battery low, restarts, updates" --> pandora
+    pandora -- "notifications.json<br/>(Alerts pill)" --> tab5
+    pandora -- "Telegram alerts, /foto, /tab5" --> phone
+    pandora -- "POST /update at 03:30<br/>when newer" --> tab5
+    gh -- "tab5.bin over HTTPS" --> tab5
     homepage -- "Tab5 tile link" --> phone
     phone -- "view-only screen, live camera" --> proxy
     proxy --> tab5
@@ -117,6 +122,17 @@ flowchart LR
   screen (view-only) and front camera, streamed as it arrives. The camera needs no key, only the LAN and the
   tailnet reach it; the Tab5 turns red while someone watches and can be locked only on the device.
 - Homepage `custom.js` points the Tab5 tile at `http://tab5.local/` when the dashboard is opened at home.
+- `tab5.py` + Pandora (`tele-bot.py`): every minute Pandora reads the Tab5's numbered events
+  (`/events.json?after=N`, kept on its SD card) into `~/server/tab5/events.jsonl`, sends the important
+  ones to Telegram (camera watched and by whom, unlocked, battery low, crash, update, Tab5 offline for
+  10 minutes) and lists the last 24 hours, plus ongoing Pi trouble (stopped containers, undervoltage), in
+  `notifications.json` (`notifications.py`), which the Tab5 shows as its Alerts pill and panel.
+- `/foto` takes a photo with the Tab5's camera (kept in `~/server/tab5/photos`, button 🐱 copies it to the
+  cat album); refused while the camera is locked on the Tab5.
+- `/tab5` shows the Tab5's state and firmware; at 03:30 Pandora installs the newest GitHub release
+  (`firmware-latest`) when it is newer than what runs (`POST /update`; the Tab5 downloads it itself), and
+  `/tab5 update` does it now.
+- The Homepage Tab5 tile also shows the camera: Locked, Unlocked, or On while someone watches.
 
 ## Workflow
 

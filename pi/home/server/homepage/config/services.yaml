@@ -109,6 +109,8 @@
               label: Wi-Fi
             - field: uptime
               label: Uptime
+            - field: camera
+              label: Camera
             - field: sd
               label: SD card
             - field: updated

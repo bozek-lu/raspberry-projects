@@ -128,9 +128,10 @@ if __name__ == "__main__":
 			"uptime": f"{up // 86400}d {up // 3600 % 24}h {up // 60 % 60}m",
 			"sd": t.get("sd", "").removeprefix("sd ").split(" (GET")[0],
 			"version": t.get("version", ""),
+			"camera": "Locked" if t.get("camera_blocked") else ("On, someone is watching" if t.get("camera_live") else "Unlocked"),
 		})
 	except Exception as e:
-		tab5.update({"state": "offline", "battery": "", "wifi": "", "uptime": "", "sd": "", "version": str(e)[:60]})
+		tab5.update({"state": "offline", "battery": "", "wifi": "", "uptime": "", "sd": "", "camera": "", "version": str(e)[:60]})
 	tab5_path = os.path.join(os.path.dirname(path), "tab5.json")
 	with open(tab5_path + ".tmp", "w") as f:
 		json.dump(tab5, f, ensure_ascii=False)
