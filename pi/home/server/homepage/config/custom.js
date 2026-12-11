@@ -2,13 +2,16 @@
 // opened on the LAN (homepi.local or 192.168.x.x), links go to the same LAN host instead:
 //   http://homepi.<tailnet>.ts.net:PORT  ->  http://<this host>:PORT   (those ports listen on the LAN)
 //   https://homepi.<tailnet>.ts.net:8445 ->  http://<this host>:8096   (piano tutor, plain http at home)
+//   https://homepi.<tailnet>.ts.net:8446 ->  http://tab5.local/        (Tab5 page; its own links, live
+//                                                                       camera included, are relative)
 // Actual (:443), Vaultwarden (:8443) and Paperless (:8444) stay on Tailscale: they only listen on the
 // Pi itself and need HTTPS.
 (() => {
 	const TAILNET = "homepi.<tailnet>.ts.net";
 	const here = location.hostname;
 	if (here === TAILNET || here.endsWith(".ts.net") || /^100\./.test(here)) return;
-	const HTTPS_TO_LAN = { "8445": "8096" };
+	// tailnet HTTPS port -> LAN port on this host, or a whole LAN address
+	const HTTPS_TO_LAN = { "8445": "8096", "8446": "http://tab5.local/" };
 
 	function local(href) {
 		let url;
@@ -19,6 +22,9 @@
 			return url.toString();
 		}
 		const lanPort = HTTPS_TO_LAN[url.port];
+		if (lanPort && lanPort.startsWith("http")) {
+			return new URL(url.pathname + url.search, lanPort).toString();
+		}
 		if (lanPort) {
 			url.protocol = "http:";
 			url.hostname = here;

@@ -3,8 +3,9 @@
 
 Listens on :8097 (LAN: http://homepi.local:8097) and is published on the tailnet with
     sudo tailscale serve --bg --https=8446 http://127.0.0.1:8097
-The Tab5's page uses relative links, so the live view, taps and buttons work through here.
-Changing the firmware (/ota) or formatting the SD card still needs the Tab5's token.
+The Tab5's page uses relative links, so the live view, taps, buttons and the live camera
+(/camera.mjpg, streamed through as it arrives) work through here.
+The camera, changing the firmware (/ota) and formatting the SD card still need the Tab5's token.
 """
 import socket
 import time
@@ -37,14 +38,31 @@ class Proxy(BaseHTTPRequestHandler):
 		try:
 			url = f"http://{tab5_addr()}{self.path}"
 			req = urllib.request.Request(url, data=body, method=method, headers=headers)
-			with urllib.request.urlopen(req, timeout=30) as r:
-				data = r.read()
-				status, ctype = r.status, r.headers.get("Content-Type", "application/octet-stream")
+			r = urllib.request.urlopen(req, timeout=30)
 		except urllib.error.HTTPError as e:
-			data, status, ctype = e.read(), e.code, e.headers.get("Content-Type", "text/plain")
+			return self.reply(e.code, e.headers.get("Content-Type", "text/plain"), e.read())
 		except OSError as e:
 			_ip["addr"] = None
-			data, status, ctype = f"Tab5 not reachable: {e}\n".encode(), 502, "text/plain; charset=utf-8"
+			return self.reply(502, "text/plain; charset=utf-8", f"Tab5 not reachable: {e}\n".encode())
+		with r:
+			ctype = r.headers.get("Content-Type", "application/octet-stream")
+			if not ctype.startswith("multipart/"):
+				return self.reply(r.status, ctype, r.read())
+			# Live camera (multipart MJPEG): pass it through as it arrives until the viewer leaves,
+			# which closes the stream on the Tab5 too
+			self.send_response(r.status)
+			self.send_header("Content-Type", ctype)
+			self.send_header("Cache-Control", "no-store")
+			self.end_headers()
+			self.close_connection = True
+			try:
+				while chunk := r.read1(65536):
+					self.wfile.write(chunk)
+					self.wfile.flush()
+			except OSError:
+				pass
+
+	def reply(self, status, ctype, data):
 		self.send_response(status)
 		self.send_header("Content-Type", ctype)
 		self.send_header("Content-Length", str(len(data)))
