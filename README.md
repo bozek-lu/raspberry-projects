@@ -154,6 +154,7 @@ and reloads the backup timer when its units change. It never deletes files on th
 Nothing secret is committed. Real values live only on the Pi:
 
 - `~/.env` - Telegram, Claude, Lotto tokens (bot + scripts read env vars)
+- `~/server/actual/bank-sync/.env` `ACTUAL_ACCOUNT`: the everyday account's name in Actual (it names the bank)
 - `~/.env` private settings, read by `pi/home/private_settings.py`: `OWNER_NAME` (Pandora's persona),
   `HOMEPI_TAILNET` (the Pi's Tailscale name for HTTPS links), `HOME_LATITUDE` / `HOME_LONGITUDE` / `HOME_PLACE`
   (forecast location, city level)

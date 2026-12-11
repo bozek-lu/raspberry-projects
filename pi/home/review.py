@@ -5,7 +5,7 @@ import urllib.request
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
-# Daily check of new spending on <bank> Personal, through the actual-bridge container
+# Daily check of new spending on the everyday account (ACTUAL_ACCOUNT), through the actual-bridge container
 BRIDGE = "http://127.0.0.1:5007"
 STATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pandora_reviewed.json")
 LOOKBACK_DAYS = 7

@@ -184,7 +184,7 @@
     - This month:
         icon: mdi-wallet
         href: https://{{HOMEPAGE_VAR_TAILNET}}
-        description: <bank> Personal, from Actual Budget
+        description: Everyday account, from Actual Budget
         widget:
           type: customapi
           url: http://localhost:3000/status/finance.json
@@ -202,7 +202,7 @@
     - Overview:
         icon: mdi-chart-box
         href: https://{{HOMEPAGE_VAR_TAILNET}}
-        description: <bank> Personal
+        description: Everyday account
         widget:
           type: customapi
           url: http://localhost:3000/status/finance.json
@@ -332,7 +332,7 @@
     - Actual Budget:
         icon: actual-budget.png
         href: https://{{HOMEPAGE_VAR_TAILNET}}
-        description: Budget, synced with <bank>
+        description: Budget, synced with the bank
         server: local
         container: actual
     - Vaultwarden:

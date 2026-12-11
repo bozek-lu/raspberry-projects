@@ -7,7 +7,8 @@ const { ACTUAL_PASSWORD, ACTUAL_SYNC_ID } = process.env;
 const OUT = "/homepage-public/finance.json";
 // Per-category detail for the morning savings tip; kept out of Homepage's public folder
 const SPENDING_OUT = "/app/spending.json";
-const ACCOUNT = "<bank> Personal";
+// The everyday account in Actual; its name (the bank's) is private: ACTUAL_ACCOUNT in .env
+const ACCOUNT = process.env.ACTUAL_ACCOUNT || "Personal";
 const OWN_TRANSFERS = "Between my accounts";
 // AI tools are never suggested as savings, so they are left out of the savings-tip data
 const AI_PAYEES = /ANTHROPIC|CLAUDE|T3 CHAT|OPENAI|CHATGPT|CURSOR|PERPLEXITY|MIDJOURNEY|GEMINI|COPILOT|GITHUB|MISTRAL/i;

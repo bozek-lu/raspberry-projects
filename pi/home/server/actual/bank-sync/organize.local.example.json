@@ -1,5 +1,5 @@
 {
-  "accounts": { "JAN KOWALSKI": "<bank> Personal", "JAN KOWALSKI FIRMA": "<bank> Business" },
+  "accounts": { "JAN KOWALSKI": "Bank Personal", "JAN KOWALSKI FIRMA": "Bank Business" },
   "patterns": {
     "Family & friends": ["ANNA KOWALSKA", "MAMA"],
     "Housing fees": ["HOUSING ASSOCIATION NAME"],

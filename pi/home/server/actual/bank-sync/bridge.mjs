@@ -4,7 +4,8 @@ import { createServer } from "node:http";
 import * as api from "@actual-app/api";
 
 const { ACTUAL_PASSWORD, ACTUAL_SYNC_ID } = process.env;
-const ACCOUNT = "<bank> Personal";
+// The everyday account in Actual; its name (the bank's) is private: ACTUAL_ACCOUNT in .env
+const ACCOUNT = process.env.ACTUAL_ACCOUNT || "Personal";
 const OWN_TRANSFERS = "Between my accounts";
 const PORT = 5007;
 
