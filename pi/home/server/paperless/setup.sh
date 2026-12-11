@@ -36,5 +36,5 @@ fi
 sudo tailscale serve --bg --https=8444 http://127.0.0.1:8010 >/dev/null
 sudo systemctl restart telebot
 
-echo; echo "Done: https://homepi.<tailnet>.ts.net:8444 (Tailscale devices only)."
+echo; echo "Done: https://${HOMEPI_TAILNET:-homepi.<tailnet>.ts.net}:8444 (Tailscale devices only)."
 echo "Send Pandora a photo or PDF of a receipt to try it."

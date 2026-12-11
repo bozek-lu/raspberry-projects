@@ -7,7 +7,7 @@ services:
     ports:
       - "127.0.0.1:8222:80"
     environment:
-      DOMAIN: "https://homepi.<tailnet>.ts.net:8443"
+      DOMAIN: "https://${HOMEPI_TAILNET:?set HOMEPI_TAILNET in .env next to this file}:8443"
       SIGNUPS_ALLOWED: "false"
       TZ: Europe/Warsaw
     volumes:

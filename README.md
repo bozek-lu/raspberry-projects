@@ -154,7 +154,16 @@ and reloads the backup timer when its units change. It never deletes files on th
 Nothing secret is committed. Real values live only on the Pi:
 
 - `~/.env` - Telegram, Claude, Lotto tokens (bot + scripts read env vars)
-- `~/.env` `OWNER_NAME` - the owner's first name for Pandora's persona (without it she says "twój człowiek")
+- `~/.env` private settings, read by `pi/home/private_settings.py`: `OWNER_NAME` (Pandora's persona),
+  `HOMEPI_TAILNET` (the Pi's Tailscale name for HTTPS links), `HOME_LATITUDE` / `HOME_LONGITUDE` / `HOME_PLACE`
+  (forecast location, city level)
+- `~/server/homepage/secrets.env` `HOMEPAGE_VAR_TAILNET`, and `HOMEPI_TAILNET` in `~/server/paperless/.env` and
+  `~/server/vaultwarden/.env`: the same Tailscale name for the Homepage links and the compose files
+- `.env.local` in this repo on each computer (git-ignored, template `.env.example`): `HOMEPI_SSH`, the Pi's
+  address for `deploy.sh`, `pi-sync.sh`, `claude-usage-push` and `tools/piano-convert.py`
+
+The repo is public: no names, home location, Tailscale name or LAN addresses in it. `homepi.<tailnet>.ts.net`
+in the docs stands for the real name.
 - `~/server/*/.env`, `~/server/homepage/secrets.env`, `~/homeassistant/secrets.yaml`
 - `~/server/actual/bank-sync/organize.local.json` - names used by `organize.mjs` (git-ignored)
 - `/etc/homepi-backup/` - restic password, rclone (Google Drive) config

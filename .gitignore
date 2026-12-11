@@ -3,6 +3,7 @@
 *.env
 .env.*
 !env.example
+!.env.example
 secrets.yaml
 secrets.env
 push_tokens.json

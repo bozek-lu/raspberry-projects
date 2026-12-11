@@ -19,8 +19,8 @@ services:
     env_file: .env
     environment:
       PAPERLESS_REDIS: redis://paperless-redis:6379
-      PAPERLESS_URL: https://homepi.<tailnet>.ts.net:8444
-      PAPERLESS_ALLOWED_HOSTS: homepi.<tailnet>.ts.net,127.0.0.1,localhost
+      PAPERLESS_URL: https://${HOMEPI_TAILNET:?set HOMEPI_TAILNET in .env next to this file}:8444
+      PAPERLESS_ALLOWED_HOSTS: ${HOMEPI_TAILNET:?set HOMEPI_TAILNET in .env next to this file},127.0.0.1,localhost
       PAPERLESS_TIME_ZONE: Europe/Warsaw
       PAPERLESS_OCR_LANGUAGE: pol+eng
       PAPERLESS_OCR_LANGUAGES: pol

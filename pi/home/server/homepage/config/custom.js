@@ -1,5 +1,5 @@
-// Links follow the address the dashboard was opened with. services.yaml uses the Tailscale name;
-// opened on the LAN (homepi.local or 192.168.x.x), links go to the same LAN host instead:
+// Links follow the address the dashboard was opened with. services.yaml uses the Tailscale name
+// (HOMEPAGE_VAR_TAILNET); opened on the LAN (homepi.local or its LAN IP), links go to the same LAN host:
 //   http://homepi.<tailnet>.ts.net:PORT  ->  http://<this host>:PORT   (those ports listen on the LAN)
 //   https://homepi.<tailnet>.ts.net:8445 ->  http://<this host>:8096   (piano tutor, plain http at home)
 //   https://homepi.<tailnet>.ts.net:8446 ->  http://tab5.local/        (Tab5 page; its own links, live
@@ -7,16 +7,15 @@
 // Actual (:443), Vaultwarden (:8443) and Paperless (:8444) stay on Tailscale: they only listen on the
 // Pi itself and need HTTPS.
 (() => {
-	const TAILNET = "homepi.<tailnet>.ts.net";
 	const here = location.hostname;
-	if (here === TAILNET || here.endsWith(".ts.net") || /^100\./.test(here)) return;
+	if (here.endsWith(".ts.net") || /^100\./.test(here)) return;
 	// tailnet HTTPS port -> LAN port on this host, or a whole LAN address
 	const HTTPS_TO_LAN = { "8445": "8096", "8446": "http://tab5.local/" };
 
 	function local(href) {
 		let url;
 		try { url = new URL(href); } catch { return href; }
-		if (url.hostname !== TAILNET) return href;
+		if (!/^homepi\.[^.]+\.ts\.net$/.test(url.hostname)) return href;
 		if (url.protocol === "http:") {
 			url.hostname = here;
 			return url.toString();

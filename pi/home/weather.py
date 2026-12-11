@@ -4,9 +4,12 @@ import os
 import time
 import urllib.request
 
-# <city>; change to move the forecast
-LATITUDE, LONGITUDE = <lat>, <lon>
-PLACE = "<place>"
+import private_settings
+
+# Location is private (~/.env): HOME_LATITUDE, HOME_LONGITUDE, HOME_PLACE
+LATITUDE = private_settings.get("HOME_LATITUDE")
+LONGITUDE = private_settings.get("HOME_LONGITUDE")
+PLACE = private_settings.get("HOME_PLACE", "okolicy")
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "weather_cache.json")
 MAX_AGE = 1800
 
@@ -19,6 +22,8 @@ SKY = {
 
 
 def fetch():
+	if not LATITUDE or not LONGITUDE:
+		raise RuntimeError("HOME_LATITUDE / HOME_LONGITUDE not set in ~/.env")
 	url = (
 		"https://api.open-meteo.com/v1/forecast"
 		f"?latitude={LATITUDE}&longitude={LONGITUDE}&timezone=Europe%2FWarsaw&forecast_days=1"

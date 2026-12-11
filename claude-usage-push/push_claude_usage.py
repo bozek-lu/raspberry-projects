@@ -3,10 +3,29 @@
 # Run every 15 minutes by launchd (see com.homepi.claude-usage.plist).
 import datetime
 import json
+import os
 import subprocess
 
 CLI = "/Applications/CodexBar.app/Contents/Helpers/CodexBarCLI"
-PI = "lbx@homepi.<tailnet>.ts.net"
+
+
+def pi_address():
+	"""HOMEPI_SSH from the environment or the repo's git-ignored .env.local (see .env.example)"""
+	if os.environ.get("HOMEPI_SSH"):
+		return os.environ["HOMEPI_SSH"]
+	local = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env.local")
+	try:
+		with open(local) as f:
+			for line in f:
+				key, sep, value = line.strip().partition("=")
+				if sep and key == "HOMEPI_SSH":
+					return value.strip().strip("\"'")
+	except OSError:
+		pass
+	raise SystemExit("set HOMEPI_SSH in .env.local (see .env.example)")
+
+
+PI = pi_address()
 
 
 def codexbar(command):

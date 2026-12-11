@@ -33,7 +33,20 @@ import threading
 import time
 import venv
 
-PI = os.environ.get("PIANO_PI", "lbx@homepi.<tailnet>.ts.net")
+def _local_setting(name):
+	"""From the repo's git-ignored .env.local (see .env.example)"""
+	try:
+		with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env.local")) as f:
+			for line in f:
+				key, sep, value = line.strip().partition("=")
+				if sep and key == name:
+					return value.strip().strip("\"'")
+	except OSError:
+		pass
+	return None
+
+
+PI = os.environ.get("PIANO_PI") or os.environ.get("HOMEPI_SSH") or _local_setting("HOMEPI_SSH") or "lbx@homepi"
 # Folder of the piano compose project on the Pi, relative to the ssh user's home
 REMOTE = os.environ.get("PIANO_REMOTE", "server/piano")
 HERE = os.path.dirname(os.path.abspath(__file__))

@@ -1,4 +1,5 @@
 import datetime
+import private_settings
 import json
 import os
 import re
@@ -12,7 +13,7 @@ from claude_client import ask_claude
 # Receipts and invoices sent to Pandora: stored in Paperless-ngx, then linked to the
 # matching Actual transaction through the actual-bridge container.
 PAPERLESS = "http://127.0.0.1:8010"
-PUBLIC_URL = "https://homepi.<tailnet>.ts.net:8444"
+PUBLIC_URL = f"https://{private_settings.get('HOMEPI_TAILNET', 'homepi')}:8444"  # Paperless (tailnet name is private: ~/.env)
 BRIDGE = "http://127.0.0.1:5007"
 TAG = "paragon"
 HERE = os.path.dirname(os.path.abspath(__file__))

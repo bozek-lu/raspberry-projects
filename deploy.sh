@@ -4,7 +4,9 @@
 #   ./deploy.sh --force   overwrite files that were edited directly on the Pi
 set -euo pipefail
 cd "$(dirname "$0")"
-PI=lbx@homepi.<tailnet>.ts.net
+# The Pi's address is private: HOMEPI_SSH in .env.local (git-ignored, see .env.example)
+[ -f "$(dirname "$0")/.env.local" ] && . "$(dirname "$0")/.env.local"
+PI=${HOMEPI_SSH:?set HOMEPI_SSH in .env.local (see .env.example)}
 RSYNC=$(command -v /opt/homebrew/bin/rsync || command -v rsync)
 FILTER=(--filter="merge pi/sync-filter.txt")
 FORCE=0; [ "${1:-}" = "--force" ] && FORCE=1

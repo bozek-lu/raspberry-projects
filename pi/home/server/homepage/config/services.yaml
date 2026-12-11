@@ -1,7 +1,7 @@
 - Today:
-    - Weather in <city>:
+    - Weather:
         icon: mdi-weather-partly-rainy
-        href: https://open-meteo.com/en/docs#latitude=<lat>&longitude=<lon>
+        href: https://open-meteo.com/
         description: Forecast for today, refreshed every 30 minutes
         widget:
           type: customapi
@@ -93,7 +93,7 @@
               label: Updated
     - Tab5:
         icon: mdi-tablet-dashboard
-        href: https://homepi.<tailnet>.ts.net:8446
+        href: https://{{HOMEPAGE_VAR_TAILNET}}:8446
         description: Living-room dashboard, live view (tab5.local on the LAN)
         widget:
           type: customapi
@@ -149,7 +149,7 @@
               label: Last activity
     - Piano tutor:
         icon: mdi-piano
-        href: https://homepi.<tailnet>.ts.net:8445
+        href: https://{{HOMEPAGE_VAR_TAILNET}}:8445
         description: "EZ-310 key lights: open on the iPad in the Web MIDI Browser app"
         widget:
           type: customapi
@@ -183,7 +183,7 @@
 - Budget:
     - This month:
         icon: mdi-wallet
-        href: https://homepi.<tailnet>.ts.net
+        href: https://{{HOMEPAGE_VAR_TAILNET}}
         description: <bank> Personal, from Actual Budget
         widget:
           type: customapi
@@ -201,7 +201,7 @@
               label: Top categories
     - Overview:
         icon: mdi-chart-box
-        href: https://homepi.<tailnet>.ts.net
+        href: https://{{HOMEPAGE_VAR_TAILNET}}
         description: <bank> Personal
         widget:
           type: customapi
@@ -221,7 +221,7 @@
               label: Updated
     - Receipts:
         icon: mdi-receipt-text
-        href: https://homepi.<tailnet>.ts.net:8444
+        href: https://{{HOMEPAGE_VAR_TAILNET}}:8444
         description: Sent to Pandora, kept in Paperless, linked in Actual
         widget:
           type: customapi
@@ -279,7 +279,7 @@
           metric: fs:/rootfs
           chart: true
     - Top processes:
-        href: http://homepi.<tailnet>.ts.net:61208
+        href: http://{{HOMEPAGE_VAR_TAILNET}}:61208
         widget:
           type: glances
           url: http://host.docker.internal:61208
@@ -290,7 +290,7 @@
 - Smart home:
     - Home Assistant:
         icon: home-assistant.png
-        href: http://homepi.<tailnet>.ts.net:8123
+        href: http://{{HOMEPAGE_VAR_TAILNET}}:8123
         description: Devices, automations, sensors
         server: local
         container: homeassistant
@@ -302,7 +302,7 @@
 - Network:
     - AdGuard Home:
         icon: adguard-home.png
-        href: http://homepi.<tailnet>.ts.net:3000
+        href: http://{{HOMEPAGE_VAR_TAILNET}}:3000
         description: Ad and tracker blocking
         server: local
         container: adguardhome
@@ -331,25 +331,25 @@
 - Apps:
     - Actual Budget:
         icon: actual-budget.png
-        href: https://homepi.<tailnet>.ts.net
+        href: https://{{HOMEPAGE_VAR_TAILNET}}
         description: Budget, synced with <bank>
         server: local
         container: actual
     - Vaultwarden:
         icon: vaultwarden.png
-        href: https://homepi.<tailnet>.ts.net:8443
+        href: https://{{HOMEPAGE_VAR_TAILNET}}:8443
         description: Passwords (works with Bitwarden apps)
         server: local
         container: vaultwarden
     - Paperless:
         icon: paperless-ngx.png
-        href: https://homepi.<tailnet>.ts.net:8444
+        href: https://{{HOMEPAGE_VAR_TAILNET}}:8444
         description: Receipts and documents (send them to Pandora)
         server: local
         container: paperless
     - Uptime Kuma:
         icon: uptime-kuma.png
-        href: http://homepi.<tailnet>.ts.net:3001
+        href: http://{{HOMEPAGE_VAR_TAILNET}}:3001
         description: Alerts when a service goes down
         server: local
         container: uptime-kuma
@@ -357,13 +357,13 @@
 - Management:
     - Portainer:
         icon: portainer.png
-        href: http://homepi.<tailnet>.ts.net:9000
+        href: http://{{HOMEPAGE_VAR_TAILNET}}:9000
         description: Start, stop, logs, updates
         server: local
         container: portainer
     - Glances:
         icon: glances.png
-        href: http://homepi.<tailnet>.ts.net:61208
+        href: http://{{HOMEPAGE_VAR_TAILNET}}:61208
         description: Full system monitor
         server: local
         container: glances
