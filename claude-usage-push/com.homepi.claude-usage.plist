@@ -6,9 +6,10 @@
 	<string>com.homepi.claude-usage</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>/usr/bin/python3</string>
-		<string>-I</string>
-		<string>/Users/<user>/dev/raspberry-projects/claude-usage-push/push_claude_usage.py</string>
+		<!-- launchd does not expand ~, the shell does: no user name in this file -->
+		<string>/bin/sh</string>
+		<string>-c</string>
+		<string>exec /usr/bin/python3 -I "$HOME/dev/raspberry-projects/claude-usage-push/push_claude_usage.py"</string>
 	</array>
 	<key>StartInterval</key>
 	<integer>900</integer>

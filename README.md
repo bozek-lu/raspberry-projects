@@ -154,6 +154,7 @@ and reloads the backup timer when its units change. It never deletes files on th
 Nothing secret is committed. Real values live only on the Pi:
 
 - `~/.env` - Telegram, Claude, Lotto tokens (bot + scripts read env vars)
+- `~/.env` `OWNER_NAME` - the owner's first name for Pandora's persona (without it she says "twój człowiek")
 - `~/server/*/.env`, `~/server/homepage/secrets.env`, `~/homeassistant/secrets.yaml`
 - `~/server/actual/bank-sync/organize.local.json` - names used by `organize.mjs` (git-ignored)
 - `/etc/homepi-backup/` - restic password, rclone (Google Drive) config

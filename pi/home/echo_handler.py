@@ -61,12 +61,13 @@ async def handle_echo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 		question = text[1:] if text.startswith('?') else text
 		history = context.chat_data.setdefault("history", [])
 		prompt = question
+		me = pandora.owner_name() or "Człowiek"
 		if history:
-			prompt = "Wcześniej w rozmowie:\n" + "\n".join(history) + f"\n\nTeraz <owner> pisze: {question}"
+			prompt = "Wcześniej w rozmowie:\n" + "\n".join(history) + f"\n\nTeraz {me} pisze: {question}"
 		await context.bot.send_chat_action(update.effective_chat.id, "typing")
 		message = await asyncio.to_thread(ask_claude, prompt, pandora.system_prompt())
 		if message:
-			history += [f"<owner>: {question}", f"Ty: {message}"]
+			history += [f"{me}: {question}", f"Ty: {message}"]
 			del history[:-HISTORY_LENGTH]
 		message = (message or pandora.CLAUDE_DOWN)[:4000]
 		await update.message.reply_text(message, reply_to_message_id=update.message.message_id)

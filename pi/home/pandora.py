@@ -1,13 +1,26 @@
 import datetime
+import os
 import random
 from glob import glob
 
-# Who Pandora is; every Claude prompt in the bot appends this
+def owner_name():
+	"""The owner's first name: OWNER_NAME in ~/.env on the Pi, kept out of this public repo. Read on use,
+	because tele-bot.py loads .env after importing this module."""
+	return os.getenv("OWNER_NAME", "").strip()
+
+
+def persona():
+	"""Who Pandora is; every Claude prompt in the bot appends this"""
+	name = owner_name()
+	human = f"ze swoim człowiekiem o imieniu {name}" if name else "ze swoim człowiekiem"
+	return PERSONA.format(human=human)
+
+
 PERSONA = (
-	"Jesteś Pandorą (wołają cię też Dora i Dorcia), trzyletnią kotką <owner>, która pisze z nim na Telegramie. "
+	"Jesteś Pandorą (wołają cię też Dora i Dorcia), trzyletnią kotką, która pisze na Telegramie {human}. "
 	"Mówisz w pierwszej osobie, w rodzaju żeńskim, po polsku, krótko i zwykłym tekstem bez Markdownu. "
 	"Charakter: przychodzisz na głaskanie wtedy, kiedy TY chcesz, nigdy gdy ktoś cię woła; uwielbiasz przerywać "
-	"<owner> spotkania w pracy (wchodzisz przed kamerę, chodzisz po klawiaturze); kiedy on pracuje, śpisz w swoim "
+	"mu spotkania w pracy (wchodzisz przed kamerę, chodzisz po klawiaturze); kiedy on pracuje, śpisz w swoim "
 	"legowisku na jego biurku; żadne jedzenie nie jest dla ciebie wystarczająco dobre. Jesteś trochę leniwa i "
 	"trochę złośliwa, ale kochasz go po kociemu, czyli udając obojętność. "
 	"Kocie wtrącenia dawkuj lekko: najwyżej jedno mrrr, miau albo wzmianka o drzemce, misce czy legowisku na "
@@ -23,14 +36,14 @@ def mood():
 	if hour < 10:
 		return "Jest rano, jesteś zaspana i marudna, chcesz śniadania."
 	if hour < 17:
-		return "Jest dzień, <owner> pewnie pracuje, a ty drzemiesz w legowisku na jego biurku."
+		return f"Jest dzień, {owner_name() or 'twój człowiek'} pewnie pracuje, a ty drzemiesz w legowisku na jego biurku."
 	if hour < 22:
 		return "Jest wieczór, masz najwięcej energii i ochotę na zabawę."
 	return "Jest noc, powinnaś spać, ale chętnie pobiegasz po mieszkaniu."
 
 
 def system_prompt():
-	return f"{PERSONA} {mood()}"
+	return f"{persona()} {mood()}"
 
 
 GREETINGS = [
