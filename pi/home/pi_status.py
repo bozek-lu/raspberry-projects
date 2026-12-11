@@ -96,8 +96,42 @@ if __name__ == "__main__":
 	try:
 		import diet
 		diet_path = os.path.join(os.path.dirname(path), "diet.json")
+		menu = diet.dashboard()
+		# Flat fields for the Homepage "Meals" tile: today, or the next catering day once all is eaten
+		days = menu.get("days", [])
+		day = next((d for d in days if any(m["status"] != "done" for m in d["meals"])), days[-1] if days else None)
+		if day:
+			label = "Today" if day.get("today") else "Next"
+			menu["tile_day"] = f"{label} {day['date']} · {day.get('kcal', 0)} kcal · catering until {menu.get('end', '?')}"
+			keys = {"Śniadanie": "breakfast", "Obiad": "lunch", "Kolacja": "dinner"}
+			for m in day["meals"]:
+				mark = " ✓" if m["status"] == "done" else ""
+				menu[keys.get(m["meal"], m["meal"].lower())] = f"{m['time']} {m['name']}{mark}"
 		with open(diet_path + ".tmp", "w") as f:
-			json.dump(diet.dashboard(), f, ensure_ascii=False)
+			json.dump(menu, f, ensure_ascii=False)
 		os.replace(diet_path + ".tmp", diet_path)
 	except Exception as e:
 		print(f"diet.json: {e}", file=sys.stderr)
+
+	# Tab5 dashboard state (battery, Wi-Fi, uptime) for the Homepage tile, read from the Tab5 itself
+	import time
+	import urllib.request
+	tab5 = {"updated": time.strftime("%H:%M")}
+	try:
+		with urllib.request.urlopen("http://tab5.local/status.json", timeout=5) as r:
+			t = json.load(r)
+		up = int(t.get("uptime_s", 0))
+		tab5.update({
+			"state": "online",
+			"battery": t.get("battery", {}).get("text", ""),
+			"wifi": f"{t.get('rssi', 0)} dBm",
+			"uptime": f"{up // 86400}d {up // 3600 % 24}h {up // 60 % 60}m",
+			"sd": t.get("sd", "").removeprefix("sd ").split(" (GET")[0],
+			"version": t.get("version", ""),
+		})
+	except Exception as e:
+		tab5.update({"state": "offline", "battery": "", "wifi": "", "uptime": "", "sd": "", "version": str(e)[:60]})
+	tab5_path = os.path.join(os.path.dirname(path), "tab5.json")
+	with open(tab5_path + ".tmp", "w") as f:
+		json.dump(tab5, f, ensure_ascii=False)
+	os.replace(tab5_path + ".tmp", tab5_path)

@@ -22,6 +22,24 @@
             - field: weather_sun
               label: Sunrise – sunset
 
+    - Meals:
+        icon: mdi-food-variant
+        description: Catering menu (Pandora reminders), refreshed every minute
+        widget:
+          type: customapi
+          url: http://localhost:3000/status/diet.json
+          refreshInterval: 60000
+          display: list
+          mappings:
+            - field: tile_day
+              label: Day
+            - field: breakfast
+              label: Śniadanie
+            - field: lunch
+              label: Obiad
+            - field: dinner
+              label: Kolacja
+
     - Lotto:
         icon: mdi-clover
         href: https://www.lotto.pl/lotto/wyniki-i-wygrane
@@ -105,55 +123,6 @@
               label: Last morning message
             - field: last_activity
               label: Last activity
-    - Claude plan:
-        icon: si-anthropic
-        href: https://claude.ai/settings/usage
-        description: Limits via CodexBar on the Pi; Mac costs pushed from the Mac
-        widget:
-          type: customapi
-          url: http://localhost:3000/status/status.json
-          refreshInterval: 30000
-          display: list
-          mappings:
-            - field: claude_5h_left
-              label: Session left
-            - field: claude_5h_reset
-              label: Session resets
-            - field: claude_week_left
-              label: Weekly left
-            - field: claude_week_reset
-              label: Weekly resets
-            - field: claude_week_pace
-              label: Weekly pace
-            - field: claude_mac_today
-              label: Mac today (API value)
-            - field: claude_mac_30d
-              label: Mac 30 days
-            - field: claude_top_model
-              label: Top model
-            - field: claude_limits_updated
-              label: Limits updated
-            - field: claude_mac_updated
-              label: Mac data updated
-    - Claude on Pi:
-        icon: si-anthropic
-        description: Bot questions and morning tips (API-equivalent value)
-        widget:
-          type: customapi
-          url: http://localhost:3000/status/status.json
-          refreshInterval: 30000
-          display: list
-          mappings:
-            - field: claude_calls_today
-              label: Calls today
-            - field: claude_tokens_today
-              label: Tokens today
-            - field: claude_cost_today
-              label: Value today
-            - field: claude_calls_week
-              label: Calls (7 days)
-            - field: claude_cost_month
-              label: Value this month
     - Piano tutor:
         icon: mdi-piano
         href: https://homepi.<tailnet>.ts.net:8445
@@ -295,6 +264,28 @@
           chart: false
 
 - Smart home:
+    - Tab5:
+        icon: mdi-tablet-dashboard
+        href: https://homepi.<tailnet>.ts.net:8446
+        description: Living-room dashboard, live view (tab5.local on the LAN)
+        widget:
+          type: customapi
+          url: http://localhost:3000/status/tab5.json
+          refreshInterval: 60000
+          display: list
+          mappings:
+            - field: state
+              label: State
+            - field: battery
+              label: Battery
+            - field: wifi
+              label: Wi-Fi
+            - field: uptime
+              label: Uptime
+            - field: sd
+              label: SD card
+            - field: updated
+              label: Updated
     - Home Assistant:
         icon: home-assistant.png
         href: http://homepi.<tailnet>.ts.net:8123
@@ -379,3 +370,18 @@
         description: This dashboard
         server: local
         container: homepage
+    - Claude:
+        icon: si-anthropic
+        href: https://claude.ai/settings/usage
+        widget:
+          type: customapi
+          url: http://localhost:3000/status/status.json
+          refreshInterval: 300000
+          display: block
+          mappings:
+            - field: claude_5h_left
+              label: Session
+            - field: claude_week_left
+              label: Week
+            - field: claude_cost_month
+              label: Pi month

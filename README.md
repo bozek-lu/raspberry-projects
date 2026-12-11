@@ -45,6 +45,10 @@ Code and config for **homepi** (Raspberry Pi 4, reachable over Tailscale) plus M
 `server/piano/tutor/`: `server.py` (Python standard library, systemd unit `piano-tutor.service`, port 8096)
 serves `index.html`, the songs and a small API. Addresses: `http://homepi.local:8096` (LAN) and
 `https://homepi.<tailnet>.ts.net:8445` (tailnet, `tailscale serve --bg --https=8445 http://127.0.0.1:8096`).
+
+Tab5 dashboard (separate repo `tab5`): `pi_status.py` writes its state to `tab5.json` for the Homepage tile, and
+`server/tab5/proxy.py` (service `tab5-proxy`, :8097) passes the Tab5's own page through to the tailnet at
+`https://homepi.<tailnet>.ts.net:8446` (`tailscale serve --bg --https=8446 http://127.0.0.1:8097`) for a live view.
 The EZ-310 plugs into the **tablet** (USB-B to USB-C/Lightning cable or Apple camera adapter); the page does the
 tutoring in the browser with Web MIDI: lights the next notes on the light channels (1 = right, 2 = left), reads
 key presses, waits for the right keys ("Wait for me") or plays in time at a chosen tempo ("Play along").

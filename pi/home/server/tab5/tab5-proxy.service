@@ -1,0 +1,17 @@
+# Pass-through to the Tab5 dashboard on :8097 (proxy.py). Install / update:
+#   sudo install -m 644 ~/server/tab5/tab5-proxy.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tab5-proxy
+#   sudo tailscale serve --bg --https=8446 http://127.0.0.1:8097
+[Unit]
+Description=Tab5 dashboard pass-through (live view from the tailnet)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lbx
+ExecStart=/usr/bin/python3 /home/lbx/server/tab5/proxy.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
