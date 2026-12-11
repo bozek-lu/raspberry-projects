@@ -91,3 +91,13 @@ if __name__ == "__main__":
 	with open(path + ".tmp", "w") as f:
 		json.dump({**status(), **bot_status(), **weather.dashboard()}, f)
 	os.replace(path + ".tmp", path)
+
+	# Catering menu for the Tab5 dashboard, next to status.json
+	try:
+		import diet
+		diet_path = os.path.join(os.path.dirname(path), "diet.json")
+		with open(diet_path + ".tmp", "w") as f:
+			json.dump(diet.dashboard(), f, ensure_ascii=False)
+		os.replace(diet_path + ".tmp", diet_path)
+	except Exception as e:
+		print(f"diet.json: {e}", file=sys.stderr)

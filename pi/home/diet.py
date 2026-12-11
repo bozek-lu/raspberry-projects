@@ -16,8 +16,6 @@ import os
 import random
 from zoneinfo import ZoneInfo
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup
-
 TZ = ZoneInfo("Europe/Warsaw")
 START = datetime.date(2026, 11, 30)
 END = datetime.date(2026, 12, 23)
@@ -104,6 +102,8 @@ def message(key, day, snoozed=False):
 
 
 def buttons(key, day):
+	# Imported here so pi_status.py (system Python, no telegram package) can use this module
+	from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 	done = BY_KEY[key][4]
 	return InlineKeyboardMarkup([[
 		InlineKeyboardButton(done, callback_data=f"dt:done:{key}:{day.isoformat()}"),
@@ -230,3 +230,39 @@ def schedule_text():
 	if upcoming_day():
 		text += f"\n\n{meals_text()}"
 	return text
+
+
+def dashboard():
+	"""Today's and the next catering day's meals for the Tab5 dashboard (diet.json)."""
+	state = load_state()
+	today = now().date()
+	days = []
+	day = today
+	while len(days) < 2 and day <= END:
+		if day == today or active(day):
+			days.append(day)
+		day += datetime.timedelta(days=1)
+	out = []
+	for day in days:
+		done = state["done"].get(day.isoformat(), [])
+		snoozed = {s["key"] for s in state["snoozed"] if s["day"] == day.isoformat()}
+		meals = []
+		for key, t, label, _, _ in MEALS:
+			if key == "delivery":
+				continue
+			if key in done:
+				status = "done"
+			elif key in snoozed:
+				status = "snoozed"
+			elif day == today and now().time() >= t:
+				status = "due"
+			else:
+				status = "later"
+			m = dish(key, day) or {}
+			meals.append({"meal": label, "time": t.strftime("%H:%M"), "status": status, "name": m.get("name", ""),
+				"kcal": m.get("kcal"), "protein": m.get("protein"), "fat": m.get("fat"), "carbs": m.get("carbs"),
+				"thermo": m.get("thermo", "")})
+		known = [m["kcal"] for m in meals if m["kcal"]]
+		out.append({"date": day.strftime("%d.%m"), "today": day == today, "catering": active(day),
+			"kcal": sum(known) if known else None, "meals": meals})
+	return {"updated": now().strftime("%H:%M"), "end": END.strftime("%d.%m"), "days": out}
