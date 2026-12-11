@@ -132,6 +132,15 @@ flowchart LR
 - `/tab5` shows the Tab5's state and firmware; at 03:30 Pandora installs the newest GitHub release
   (`firmware-latest`) when it is newer than what runs (`POST /update`; the Tab5 downloads it itself), and
   `/tab5 update` does it now.
+- **Walkie-talkie** (`server/tab5/talk.py`, service `tab5-talk`, page `talk.html`, Homepage tile "Talk to the
+  Tab5"): hold the button (or the space bar) in the browser and the Tab5 plays it; hold Talk on the Tab5 and
+  the page plays it. One speaker at a time. The Tab5 opens its microphone only while a finger holds Talk on
+  its screen, so nothing can listen in remotely. The Tab5 connects to the relay (:8099) only while a page is
+  open or someone presses Talk; if nobody has the page open then, Pandora says so on Telegram.
+  - Browsers allow the microphone only over HTTPS: `https://homepi.<tailnet>.ts.net:8447`
+    (`tailscale serve --bg --https=8447 http://127.0.0.1:8098`), or at home without Tailscale
+    `https://homepi.local:8448`. The second uses its own CA (`talk-cert.sh`, limited to `homepi.local`): install
+    `https://homepi.<tailnet>.ts.net:8447/ca.crt` once on each device.
 - The Homepage Tab5 tile also shows the camera: Locked, Unlocked, or On while someone watches.
 
 ## Workflow

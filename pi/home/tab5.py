@@ -77,6 +77,8 @@ def _alert_for(event):
 		return ("info", "Camera locked on the Tab5", None)
 	if kind == "battery_low":
 		return ("warn", text, f"🔋 Tab5: {text.replace('Battery low', 'słaba bateria').replace('about', 'ok.').replace('min left', 'min')}")
+	if kind == "talk_call":
+		return ("info", "Someone called from the Tab5", "📣 Ktoś woła z Tab5. Otwórz „Talk to the Tab5” na homepi, żeby odpowiedzieć.")
 	if kind == "crash":
 		return ("warn", "Tab5 restarted after a crash", f"💥 Tab5 wstał po awarii ({text}).")
 	if kind == "updated":

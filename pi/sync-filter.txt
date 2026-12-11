@@ -9,6 +9,7 @@
 - push_tokens.json
 - .credentials.json
 - rclone.conf
+- tls/
 
 # --- runtime data, state, logs, caches ---
 - __pycache__/
@@ -66,6 +67,11 @@
 + /server/piano/tutor/*.html
 + /server/piano/tutor/*.py
 + /server/piano/tutor/*.service
++ /server/tab5/
++ /server/tab5/*.py
++ /server/tab5/*.sh
++ /server/tab5/*.html
++ /server/tab5/*.service
 + /homeassistant/
 + /homeassistant/*.yaml
 + /homeassistant/compose.yaml

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talk to the Tab5</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; justify-content: center; padding: 24px 16px;
+         background: #0f1218; color: #e8ecf3; font: 16px/1.45 system-ui, sans-serif; }
+  main { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 18px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  #state { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+  #dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #8b94a7; }
+  #talk, #join { width: 100%; border: 0; border-radius: 20px; font: inherit; cursor: pointer; }
+  #talk { height: 240px; font-size: 26px; font-weight: 600; background: #4cc2ff; color: #0b1220;
+          touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #talk:disabled { background: #1e2430; color: #8b94a7; cursor: not-allowed; }
+  #talk.on { background: #ff5d6c; color: #fff; }
+  #join { padding: 18px; font-size: 18px; font-weight: 600; background: #4cc2ff; color: #0b1220; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #e8ecf3; outline-offset: 3px; }
+  .meter { height: 8px; border-radius: 4px; background: #1e2430; overflow: hidden; }
+  #level { height: 100%; width: 100%; transform: scaleX(0); transform-origin: left; background: #4fd18b; }
+  .fields { display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; align-items: center; }
+  .fields label { color: #8b94a7; }
+  input[type=text] { width: 100%; padding: 8px 12px; border-radius: 10px; border: 1px solid #2a3140;
+                     background: #171b23; color: inherit; font: inherit; }
+  input[type=range] { width: 100%; accent-color: #4cc2ff; }
+  .hint { margin: 0; color: #8b94a7; font-size: 14px; }
+  .hint a { color: #4cc2ff; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Talk to the Tab5</h1>
+  <div id="state" role="status"><span id="dot"></span><span id="text">Not connected</span></div>
+  <button id="join">Join</button>
+  <button id="talk" disabled hidden>Hold to talk</button>
+  <div class="meter" hidden><div id="level"></div></div>
+  <div class="fields">
+    <label for="name">Your name</label><input id="name" type="text" maxlength="24" autocomplete="off">
+    <label for="volume">Volume</label><input id="volume" type="range" min="0" max="200" value="100">
+  </div>
+  <p class="hint" id="hint">Hold the button, or the space bar, while you speak. The Tab5 plays it right away.
+    Its microphone is on only while someone holds Talk on its screen.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const RATE = 16000;
+
+/* ---------- audio: one worklet each way, converting between 16 kHz and the sound card's rate ---------- */
+
+const WORKLETS = `
+const RATE = 16000;
+registerProcessor('mic', class extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.on = false; this.pos = 0; this.sum = 0; this.n = 0; this.out = new Int16Array(320); this.len = 0;
+    this.port.onmessage = e => {
+      this.on = e.data;
+      if (!e.data) { this.flush(); this.port.postMessage('end'); }
+    };
+  }
+  flush() {
+    if (this.len) { const b = this.out.slice(0, this.len); this.port.postMessage(b.buffer, [b.buffer]); this.len = 0; }
+  }
+  process(inputs) {
+    const x = inputs[0][0];
+    if (!x || !this.on) return true;
+    for (let i = 0; i < x.length; i++) { /* average of the samples that fall into each 16 kHz step */
+      this.sum += x[i]; this.n++;
+      this.pos += RATE / sampleRate;
+      if (this.pos >= 1) {
+        this.pos -= 1;
+        const v = Math.max(-1, Math.min(1, this.sum / this.n));
+        this.sum = 0; this.n = 0;
+        this.out[this.len++] = v * 32767;
+        if (this.len === 320) this.flush();
+      }
+    }
+    return true;
+  }
+});
+registerProcessor('speaker', class extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.buf = new Float32Array(RATE * 4); this.w = 0; this.r = 0; this.playing = false; this.ending = false;
+    this.port.onmessage = e => {
+      if (e.data === 'end') { this.ending = true; return; }
+      this.ending = false;
+      const x = new Int16Array(e.data);
+      if (this.w + x.length - this.r > this.buf.length - 2) return; /* 4 s behind: drop */
+      for (const v of x) this.buf[this.w++ % this.buf.length] = v / 32768;
+    };
+  }
+  process(_, outputs) {
+    const out = outputs[0][0], have = this.w - this.r;
+    if (!this.playing && (have > RATE * 0.12 || (this.ending && have > 1))) this.playing = true;
+    for (let i = 0; i < out.length; i++) {
+      if (this.playing && this.r + 1 >= this.w) { this.playing = false; this.r = this.w; } /* ran dry: refill first */
+      if (!this.playing) { out[i] = 0; continue; }
+      const k = Math.floor(this.r), f = this.r - k, n = this.buf.length;
+      out[i] = this.buf[k % n] * (1 - f) + this.buf[(k + 1) % n] * f;
+      this.r += RATE / sampleRate;
+    }
+    return true;
+  }
+});`;
+
+let ctx, mic, micStream, speaker, gain, meterMic, meterSpk;
+
+async function startAudio() {
+  ctx = new AudioContext({latencyHint: 'interactive'});
+  await ctx.resume();
+  const url = URL.createObjectURL(new Blob([WORKLETS], {type: 'text/javascript'}));
+  await ctx.audioWorklet.addModule(url);
+  URL.revokeObjectURL(url);
+  speaker = new AudioWorkletNode(ctx, 'speaker', {numberOfInputs: 0, outputChannelCount: [1]});
+  gain = ctx.createGain();
+  meterSpk = ctx.createAnalyser();
+  speaker.connect(gain).connect(meterSpk).connect(ctx.destination);
+  setVolume();
+}
+
+async function startMic() {
+  micStream = await navigator.mediaDevices.getUserMedia(
+    {audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+  const low = [0, 1].map(() => new BiquadFilterNode(ctx, {type: 'lowpass', frequency: 7000})); /* before 16 kHz */
+  mic = new AudioWorkletNode(ctx, 'mic', {numberOfOutputs: 0});
+  meterMic = ctx.createAnalyser();
+  ctx.createMediaStreamSource(micStream).connect(low[0]).connect(low[1]).connect(mic);
+  low[1].connect(meterMic);
+  mic.port.onmessage = e => {
+    if (e.data === 'end') { send({t: 'end'}); return; }
+    if (ws && ws.readyState === 1) ws.send(e.data);
+  };
+}
+
+function setVolume() {
+  localStorage.talkVolume = $('volume').value;
+  if (gain) gain.gain.value = $('volume').value / 100;
+}
+
+/* ---------- connection ---------- */
+
+let ws, joined = false, st = {tab5: 'connecting', talker: null, me: false};
+let held = false, note = '', noteTimer;
+
+function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+
+function connect() {
+  const name = $('name').value.trim() || 'Computer';
+  ws = new WebSocket(new URL('ws?name=' + encodeURIComponent(name), location.href.replace(/^http/, 'ws')));
+  ws.binaryType = 'arraybuffer';
+  ws.onmessage = e => {
+    if (typeof e.data !== 'string') { speaker.port.postMessage(e.data, [e.data]); return; }
+    const m = JSON.parse(e.data);
+    if (m.t === 'state') {
+      if (st.talker === 'Tab5' && m.talker !== 'Tab5') speaker.port.postMessage('end');
+      st = m;
+    } else if (m.t === 'denied') {
+      release();
+      say({busy: 'Someone else is talking, wait a moment', dnd: 'The Tab5 is on Do not disturb',
+           offline: 'The Tab5 is not connected', timeout: 'Stopped: no sound, or longer than 2 minutes'}[m.why] || m.why);
+    }
+    show();
+  };
+  ws.onclose = () => {
+    ws = null;
+    st = {tab5: 'lost', talker: null, me: false};
+    release();
+    show();
+    setTimeout(connect, 2000);
+  };
+}
+
+/* ---------- talking ---------- */
+
+async function press() {
+  if (held || $('talk').disabled) return;
+  held = true;
+  show();
+  if (!mic) {
+    try {
+      await startMic();
+    } catch (e) {
+      release();
+      say(e.name === 'NotAllowedError' ? 'The browser blocked the microphone: allow it for this page' : 'No microphone: ' + e.message);
+      return;
+    }
+    if (!held) return; /* let go while the browser was asking */
+  }
+  await ctx.resume();
+  send({t: 'talk'});
+  mic.port.postMessage(true);
+}
+
+function release() {
+  if (!held) return;
+  held = false;
+  if (mic) mic.port.postMessage(false); /* sends the rest, then "end" */
+  show();
+}
+
+function say(t) {
+  note = t;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { note = ''; show(); }, 4000);
+  show();
+}
+
+function show() {
+  const ready = st.tab5 === 'ready', other = st.talker && !st.me;
+  const text = note || (!joined ? 'Not connected'
+    : st.tab5 === 'lost' ? 'Lost homepi, reconnecting…'
+    : st.talker === 'Tab5' ? 'The Tab5 is talking'
+    : other ? st.talker + ' is talking'
+    : held ? 'You are talking'
+    : {connecting: 'Waking the Tab5…', offline: 'The Tab5 does not answer', dnd: 'The Tab5 is on Do not disturb',
+       ready: 'Tab5 connected'}[st.tab5]);
+  $('text').textContent = text;
+  $('dot').style.background = !joined ? '#8b94a7' : held || st.talker ? '#ff5d6c' : ready ? '#4fd18b' : '#ffc24c';
+  $('talk').disabled = !ready || other;
+  $('talk').classList.toggle('on', held);
+  $('talk').textContent = held ? 'Talking… let go to finish' : 'Hold to talk';
+  document.title = st.talker === 'Tab5' ? '● Tab5 is talking' : 'Talk to the Tab5';
+}
+
+const wave = new Float32Array(1024);
+function meter() {
+  const a = held ? meterMic : meterSpk;
+  let peak = 0;
+  if (a) { a.getFloatTimeDomainData(wave); for (const v of wave) peak = Math.max(peak, Math.abs(v)); }
+  $('level').style.transform = `scaleX(${Math.min(1, peak * 1.5)})`;
+  requestAnimationFrame(meter);
+}
+
+$('join').onclick = async () => {
+  try {
+    await startAudio();
+  } catch (e) {
+    say('No sound: ' + e.message);
+    return;
+  }
+  joined = true;
+  $('join').hidden = true;
+  $('talk').hidden = false;
+  document.querySelector('.meter').hidden = false;
+  $('name').disabled = true;
+  connect();
+  meter();
+  show();
+};
+const talk = $('talk');
+talk.onpointerdown = e => { if (e.button === 0) { talk.setPointerCapture(e.pointerId); press(); } };
+talk.onpointerup = talk.onpointercancel = talk.onlostpointercapture = release;
+talk.oncontextmenu = e => e.preventDefault();
+const typing = e => e.target.id === 'name';
+addEventListener('keydown', e => { if (e.code === 'Space' && joined && !typing(e)) { e.preventDefault(); if (!e.repeat) press(); } });
+addEventListener('keyup', e => { if (e.code === 'Space' && joined && !typing(e)) { e.preventDefault(); release(); } });
+addEventListener('blur', release);
+document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+
+$('name').value = localStorage.talkName || (/Mobi|Android|iPhone/.test(navigator.userAgent) ? 'Phone' : 'Computer');
+$('name').oninput = () => { localStorage.talkName = $('name').value; };
+$('volume').value = localStorage.talkVolume || 100;
+$('volume').oninput = setVolume;
+if (!window.isSecureContext) {
+  $('join').disabled = true;
+  $('hint').textContent = 'Browsers allow the microphone only on https:// addresses. Open this page from the homepi dashboard.';
+}
+show();
+</script>
+</body>
+</html>

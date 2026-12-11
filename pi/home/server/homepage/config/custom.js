@@ -5,7 +5,8 @@
 //   https://homepi.<tailnet>.ts.net:8446 ->  http://tab5.local/        (Tab5 page; its own links, live
 //                                                                       camera included, are relative)
 // Actual (:443), Vaultwarden (:8443) and Paperless (:8444) stay on Tailscale: they only listen on the
-// Pi itself and need HTTPS.
+// Pi itself and need HTTPS. So does the walkie-talkie (:8447): browsers give the microphone only to https
+// pages. At home without Tailscale it is https://homepi.local:8448 (its CA has to be installed first).
 (() => {
 	const here = location.hostname;
 	if (here.endsWith(".ts.net") || /^100\./.test(here)) return;

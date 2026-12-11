@@ -1,0 +1,19 @@
+# Walkie-talkie between browsers and the Tab5 (talk.py). Install / update:
+#   sudo install -m 644 ~/server/tab5/tab5-talk.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tab5-talk && sudo systemctl restart tab5-talk
+#   sudo tailscale serve --bg --https=8447 http://127.0.0.1:8098
+[Unit]
+Description=Tab5 walkie-talkie relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lbx
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/bin/bash /home/lbx/server/tab5/talk-cert.sh
+ExecStart=/usr/bin/python3 /home/lbx/server/tab5/talk.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
