@@ -5,7 +5,8 @@ Listens on :8097 (LAN: http://homepi.local:8097) and is published on the tailnet
     sudo tailscale serve --bg --https=8446 http://127.0.0.1:8097
 The Tab5's page uses relative links, so the live view, taps, buttons and the live camera
 (/camera.mjpg, streamed through as it arrives) work through here.
-The camera, changing the firmware (/ota) and formatting the SD card still need the Tab5's token.
+The camera needs no key (only the LAN and the tailnet reach it; the Tab5 turns its screen red while
+someone watches and can block it); changing the firmware (/ota) and formatting the SD card need the token.
 """
 import socket
 import time
@@ -35,6 +36,8 @@ class Proxy(BaseHTTPRequestHandler):
 		if length:
 			body = self.rfile.read(length)
 		headers = {k: self.headers[k] for k in FORWARD_HEADERS if self.headers.get(k)}
+		# who is asking, for the Tab5's camera warning: Tailscale serve already sets X-Forwarded-For
+		headers["X-Forwarded-For"] = self.headers.get("X-Forwarded-For") or self.client_address[0]
 		try:
 			url = f"http://{tab5_addr()}{self.path}"
 			req = urllib.request.Request(url, data=body, method=method, headers=headers)
