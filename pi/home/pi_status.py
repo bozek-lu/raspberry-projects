@@ -97,12 +97,14 @@ if __name__ == "__main__":
 		import diet
 		diet_path = os.path.join(os.path.dirname(path), "diet.json")
 		menu = diet.dashboard()
-		# Flat fields for the Homepage "Meals" tile: today, or the next catering day once all is eaten
-		days = menu.get("days", [])
+		# Flat fields for the Homepage "Meals" tile: today, or the next catering day once all is eaten.
+		# A day without catering (Sunday) is skipped: it has no menu.
+		days = [d for d in menu.get("days", []) if d.get("catering")]
 		day = next((d for d in days if any(m["status"] != "done" for m in d["meals"])), days[-1] if days else None)
 		if day:
 			label = "Today" if day.get("today") else "Next"
-			menu["tile_day"] = f"{label} {day['date']} · {day.get('kcal', 0)} kcal · catering until {menu.get('end', '?')}"
+			kcal = f"{day['kcal']} kcal" if day.get("kcal") else "no menu"
+			menu["tile_day"] = f"{label} {day['date']} · {kcal} · catering until {menu.get('end', '?')}"
 			keys = {"Śniadanie": "breakfast", "Obiad": "lunch", "Kolacja": "dinner"}
 			for m in day["meals"]:
 				mark = " ✓" if m["status"] == "done" else ""
