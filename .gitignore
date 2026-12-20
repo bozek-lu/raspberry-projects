@@ -13,6 +13,8 @@ rclone.conf
 tls/
 restic-password
 organize.local.json
+# Names and Telegram IDs of people who asked Pandora for access
+pandora_access.json
 
 # Data and noise
 __pycache__/
