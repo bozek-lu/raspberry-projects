@@ -64,6 +64,15 @@ def status():
 	}
 
 
+def internet():
+	# Whole-home traffic from the router (internet.py); the dashboard must not fail with it
+	try:
+		import internet as net
+		return net.dashboard()
+	except Exception as e:
+		return {"internet_down": -1, "internet_up": -1, "internet_error": str(e)[:80]}
+
+
 def bot_status():
 	import access
 	import bot_stats
@@ -89,7 +98,7 @@ if __name__ == "__main__":
 	import weather
 	path = sys.argv[1]
 	with open(path + ".tmp", "w") as f:
-		json.dump({**status(), **bot_status(), **weather.dashboard()}, f)
+		json.dump({**status(), **bot_status(), **weather.dashboard(), **internet()}, f)
 	os.replace(path + ".tmp", path)
 
 	# Catering menu for the Tab5 dashboard, next to status.json

@@ -1,12 +1,16 @@
 import json
 import os
+import socket
+import struct
 import subprocess
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-# Writes the Homepage "Devices on network" tile data (run every 2 hours by cron).
-# Names: optional ~/network_names.json, {"aa:bb:cc:dd:ee:ff": "Living room TV"} (stays on the Pi).
+# Writes the Homepage "Devices on network" tile data and the Tab5's arrivals/departures (cron, every 5 minutes).
+# Names: optional ~/network_names.json (stays on the Pi), keyed by MAC or by the name a device gives over mDNS:
+# {"aa:bb:cc:dd:ee:ff": "Living room TV", "Someones-MacBook": "Work laptop"}. The mDNS key survives a laptop or
+# phone changing its private MAC. Without an entry: the mDNS name (kept per MAC so a sleeping phone keeps it).
 HOME = "/home/lbx"
 OUT = f"{HOME}/server/homepage/public/devices.json"
 NAMES = f"{HOME}/network_names.json"
@@ -16,6 +20,9 @@ SEEN = f"{CACHE}/network_seen.json"
 MANUF_URL = "https://www.wireshark.org/download/automated/data/manuf"
 IFACE = "eth0"
 NEW_FOR = 24 * 3600
+# Not seen for this long = gone. Phones asleep miss a scan now and then; this keeps them from flapping.
+AWAY_AFTER = 15 * 60
+EVENTS_KEPT = 20
 
 
 def run(cmd):
@@ -70,6 +77,66 @@ def neighbours():
 	return found
 
 
+def mdns_name(ip):
+	"""The name a device answers to over mDNS ("Someones-iPhone"), or None"""
+	q = ".".join(reversed(ip.split("."))) + ".in-addr.arpa"
+	qname = b"".join(bytes([len(p)]) + p.encode() for p in q.split(".")) + b"\0"
+	pkt = struct.pack(">HHHHHH", 0, 0, 1, 0, 0, 0) + qname + struct.pack(">HH", 12, 0x8001)  # PTR, unicast reply
+	s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+	s.settimeout(1)
+	try:
+		for dst in ((ip, 5353), ("224.0.0.251", 5353)):
+			try:
+				s.sendto(pkt, dst)
+				while True:
+					r, src = s.recvfrom(2048)
+					if src[0] == ip:
+						break
+			except OSError:
+				continue
+			name = parse_ptr(r)
+			if name:
+				return name.removesuffix(".local")
+	finally:
+		s.close()
+	return None
+
+
+def parse_ptr(r):
+	"""The first PTR answer's name in a DNS reply, or None"""
+	def skip(i):
+		while r[i]:
+			if r[i] >= 192:
+				return i + 2
+			i += 1 + r[i]
+		return i + 1
+
+	def read(i):
+		out, hops = [], 0
+		while r[i] and hops < 20:
+			if r[i] >= 192:
+				i, hops = ((r[i] & 63) << 8) | r[i + 1], hops + 1
+				continue
+			out.append(r[i + 1:i + 1 + r[i]].decode(errors="replace"))
+			i += 1 + r[i]
+		return ".".join(out)
+
+	try:
+		qd, an = struct.unpack(">HH", r[4:8])
+		i = 12
+		for _ in range(qd):
+			i = skip(i) + 4
+		for _ in range(an):
+			i = skip(i)
+			typ, _, _, size = struct.unpack(">HHIH", r[i:i + 10])
+			if typ == 12:
+				return read(i + 10) or None
+			i += 10 + size
+	except (IndexError, struct.error):
+		pass
+	return None
+
+
 def vendors():
 	# Wireshark's MAC vendor list, refreshed monthly
 	if not os.path.exists(MANUF) or time.time() - os.path.getmtime(MANUF) > 30 * 86400:
@@ -93,9 +160,11 @@ def vendors():
 	return table
 
 
-def describe(mac, names, table):
+def describe(mac, names, table, mdns=None):
 	if mac in names:
 		return names[mac]
+	if mdns:
+		return names.get(mdns.lower(), mdns)
 	if int(mac[:2], 16) & 2:
 		return "Private MAC (phone/laptop)"
 	vendor = table.get(mac[:8])
@@ -112,6 +181,7 @@ def main():
 	now = time.time()
 	first_run = not os.path.exists(SEEN)
 	seen = load(SEEN, {})
+	state = load(SEEN.replace(".json", "_state.json"), {"events": []})
 	names = {k.lower(): v for k, v in load(NAMES, {}).items()}
 	names.setdefault(my_mac.lower(), "homepi (this Pi)")
 	table = vendors()
@@ -120,19 +190,53 @@ def main():
 		if ip == gw:
 			names.setdefault(mac, f"Router ({describe(mac, {}, table)})")
 
-	devices = []
+	# Per MAC: first seen (for "new"), last seen, since when present, last IP and mDNS name
+	# Older files kept only the first-seen time; their first scan here, like the very first, records no arrivals
+	quiet = first_run or any(not isinstance(v, dict) for v in seen.values())
+	for mac, v in list(seen.items()):
+		if not isinstance(v, dict):
+			seen[mac] = {"first": v}
+	with ThreadPoolExecutor(16) as pool:
+		mdns = dict(zip(found, pool.map(mdns_name, found.values())))
+	events = state.get("events", [])
+
+	def event(mac, what):
+		events.insert(0, {"name": describe(mac, names, table, seen[mac].get("mdns")), "event": what,
+		                  "at": time.strftime("%H:%M", time.localtime(now)), "ts": int(now)})
+
 	for mac, ip in found.items():
-		# Devices present on the very first scan don't count as new
-		first = seen.setdefault(mac, 0 if first_run else now)
-		name = describe(mac, names, table)
-		if now - first < NEW_FOR:
-			name = "🆕 " + name
-		devices.append({"name": name, "ip": ip, "mac": mac})
+		# Devices present on the very first scan don't count as new or as arrivals
+		d = seen.setdefault(mac, {"first": 0 if first_run else now})
+		if mdns.get(mac):
+			d["mdns"] = mdns[mac]
+		if d.get("since") is None or now - d.get("last", 0) > AWAY_AFTER:
+			d["since"] = 0 if quiet else now
+			if not quiet:
+				event(mac, "arrived")
+		d["last"], d["ip"] = now, ip
+	for mac, d in seen.items():
+		if d.get("since") is not None and mac not in found and now - d.get("last", 0) > AWAY_AFTER:
+			d.pop("since")
+			event(mac, "left")
+	state["events"] = events[:EVENTS_KEPT]
 	save(SEEN, seen)
+	save(SEEN.replace(".json", "_state.json"), state)
+
+	# Online: seen now, or recently enough that it has not counted as gone yet
+	devices = []
+	for mac, d in seen.items():
+		if d.get("since") is None:
+			continue
+		name = describe(mac, names, table, d.get("mdns"))
+		if now - d["first"] < NEW_FOR:
+			name = "🆕 " + name
+		since = time.strftime("%H:%M", time.localtime(d["since"])) if d["since"] else ""
+		devices.append({"name": name, "ip": found.get(mac, d.get("ip", "")), "mac": mac, "since": since})
 	devices.sort(key=lambda d: tuple(int(p) for p in d["ip"].split(".")))
 
 	summary = {"name": f"{len(devices)} online", "ip": "updated " + time.strftime("%H:%M"), "mac": ""}
-	save(OUT, {"count": len(devices), "updated": time.strftime("%Y-%m-%d %H:%M"), "devices": [summary] + devices})
+	save(OUT, {"count": len(devices), "updated": time.strftime("%Y-%m-%d %H:%M"), "devices": [summary] + devices,
+	           "events": state["events"]})
 
 
 if __name__ == "__main__":

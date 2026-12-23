@@ -55,6 +55,18 @@ const stats = {
 	top_month: topCategories(thisMonth, 3),
 	uncategorized: String(tx.filter(t => !t.category).length),
 };
+// The newest transaction (not a move between own accounts), for the Tab5's "last" line
+const last = tx
+	.filter(t => t.cat !== OWN_TRANSFERS)
+	.sort((a, b) => b.date.localeCompare(a.date) || (b.sort_order ?? 0) - (a.sort_order ?? 0))[0];
+if (last) {
+	Object.assign(stats, {
+		last_tx_date: last.date,
+		last_tx_payee: payees[last.payee] ?? last.imported_payee ?? "?",
+		last_tx_amount: pln(last.amount),
+		last_tx_category: last.cat,
+	});
+}
 
 const writeJson = (path, data) => {
 	writeFileSync(path + ".tmp", JSON.stringify(data));
