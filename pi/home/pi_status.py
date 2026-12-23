@@ -65,12 +65,12 @@ def status():
 
 
 def internet():
-	# Whole-home traffic from the router (internet.py); the dashboard must not fail with it
+	# Internet latency (internet.py); the dashboard must not fail with it
 	try:
 		import internet as net
 		return net.dashboard()
 	except Exception as e:
-		return {"internet_down": -1, "internet_up": -1, "internet_error": str(e)[:80]}
+		return {"internet_ms": -1, "internet_ms_max": -1, "internet_loss": -1, "internet_error": str(e)[:80]}
 
 
 def bot_status():
