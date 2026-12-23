@@ -17,12 +17,15 @@ NAMES = f"{HOME}/network_names.json"
 CACHE = f"{HOME}/cache"
 MANUF = f"{CACHE}/manuf"
 SEEN = f"{CACHE}/network_seen.json"
+SEEN_STATE = f"{CACHE}/network_seen_state.json"
 MANUF_URL = "https://www.wireshark.org/download/automated/data/manuf"
 IFACE = "eth0"
 NEW_FOR = 24 * 3600
 # Not seen for this long = gone. Phones asleep miss a scan now and then; this keeps them from flapping.
 AWAY_AFTER = 15 * 60
 EVENTS_KEPT = 20
+# mDNS names many devices share: they do not tell one phone from another
+GENERIC_NAMES = {"iphone", "ipad", "android", "localhost"}
 
 
 def run(cmd):
@@ -160,12 +163,27 @@ def vendors():
 	return table
 
 
+def is_private(mac):
+	return bool(int(mac[:2], 16) & 2)
+
+
+def is_stranger(mac, names, seen):
+	"""True when nothing ties a MAC seen for the first time to a device that is already known: phones and
+	laptops change their private MAC but keep their mDNS name"""
+	name = (seen[mac].get("mdns") or "").lower()
+	if mac in names or name in names:
+		return False
+	if not name or name in GENERIC_NAMES:
+		return True
+	return not any(m != mac and (d.get("mdns") or "").lower() == name for m, d in seen.items())
+
+
 def describe(mac, names, table, mdns=None):
 	if mac in names:
 		return names[mac]
 	if mdns:
 		return names.get(mdns.lower(), mdns)
-	if int(mac[:2], 16) & 2:
+	if is_private(mac):
 		return "Private MAC (phone/laptop)"
 	vendor = table.get(mac[:8])
 	return f"{vendor} {mac[9:]}" if vendor else mac
@@ -181,7 +199,7 @@ def main():
 	now = time.time()
 	first_run = not os.path.exists(SEEN)
 	seen = load(SEEN, {})
-	state = load(SEEN.replace(".json", "_state.json"), {"events": []})
+	state = load(SEEN_STATE, {"events": []})
 	names = {k.lower(): v for k, v in load(NAMES, {}).items()}
 	names.setdefault(my_mac.lower(), "homepi (this Pi)")
 	table = vendors()
@@ -199,6 +217,7 @@ def main():
 	with ThreadPoolExecutor(16) as pool:
 		mdns = dict(zip(found, pool.map(mdns_name, found.values())))
 	events = state.get("events", [])
+	strangers = state.get("strangers", [])
 
 	def event(mac, what):
 		events.insert(0, {"name": describe(mac, names, table, seen[mac].get("mdns")), "event": what,
@@ -206,9 +225,14 @@ def main():
 
 	for mac, ip in found.items():
 		# Devices present on the very first scan don't count as new or as arrivals
+		first_time = mac not in seen
 		d = seen.setdefault(mac, {"first": 0 if first_run else now})
 		if mdns.get(mac):
 			d["mdns"] = mdns[mac]
+		if first_time and not quiet and is_stranger(mac, names, seen):
+			# Pandora announces these (network_watch.py)
+			strangers.insert(0, {"mac": mac, "ip": ip, "mdns": d.get("mdns", ""), "name": describe(mac, names, table, d.get("mdns")),
+			                     "at": time.strftime("%H:%M", time.localtime(now)), "ts": int(now)})
 		if d.get("since") is None or now - d.get("last", 0) > AWAY_AFTER:
 			d["since"] = 0 if quiet else now
 			if not quiet:
@@ -219,8 +243,9 @@ def main():
 			d.pop("since")
 			event(mac, "left")
 	state["events"] = events[:EVENTS_KEPT]
+	state["strangers"] = strangers[:EVENTS_KEPT]
 	save(SEEN, seen)
-	save(SEEN.replace(".json", "_state.json"), state)
+	save(SEEN_STATE, state)
 
 	# Online: seen now, or recently enough that it has not counted as gone yet
 	devices = []

@@ -18,6 +18,10 @@ import piano
 import diet
 import notifications
 import tab5
+import network_watch
+import recap
+import vpn
+import year_review
 import tempfile
 from zoneinfo import ZoneInfo
 
@@ -83,6 +87,56 @@ async def send_morning(context: ContextTypes.DEFAULT_TYPE):
 			await context.bot.send_photo(owner, photo)
 	await send_review(context, owner)
 	await retry_receipts(context, owner)
+
+async def send_recap(context: ContextTypes.DEFAULT_TYPE):
+	"""Sundays at 18:00 and /tydzien"""
+	text = await asyncio.to_thread(recap.build_message)
+	await context.bot.send_message(owner_id(), text[:4096], disable_web_page_preview=True)
+
+async def recap_now(update: Update, context: ContextTypes.DEFAULT_TYPE):
+	if not is_owner(update):
+		await update.message.reply_text(pandora.NO_ACCESS)
+		return
+	await send_recap(context)
+
+async def send_year(context: ContextTypes.DEFAULT_TYPE):
+	text = await asyncio.to_thread(year_review.message)
+	await context.bot.send_message(owner_id(), text[:4096], disable_web_page_preview=True)
+
+async def year_end(context: ContextTypes.DEFAULT_TYPE):
+	"""Daily at 18:00; sends the year in review on 31 December"""
+	today = datetime.datetime.now(ZoneInfo("Europe/Warsaw")).date()
+	if (today.month, today.day) == (12, 31):
+		await send_year(context)
+
+async def year_now(update: Update, context: ContextTypes.DEFAULT_TYPE):
+	if not is_owner(update):
+		await update.message.reply_text(pandora.NO_ACCESS)
+		return
+	await send_year(context)
+
+async def vpn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+	if not is_owner(update):
+		await update.message.reply_text(pandora.NO_ACCESS)
+		return
+	await update.message.reply_text(await asyncio.to_thread(vpn.message))
+
+# ---------- unknown devices on the network ----------
+
+async def announce_strangers(context: ContextTypes.DEFAULT_TYPE):
+	"""Every minute: a device the network scan saw for the first time (Telegram + the Tab5's Alerts panel)"""
+	for device in network_watch.new_devices():
+		message = await context.bot.send_message(owner_id(), network_watch.message(device))
+		network_watch.sent(device, message.message_id)
+		notifications.add("bad", f"Unknown device on the network: {device['name']}")
+
+class StrangerAnswer(filters.MessageFilter):
+	def filter(self, message):
+		return bool(message.reply_to_message) and network_watch.is_alert(message.reply_to_message.message_id)
+
+async def name_stranger(update: Update, context: ContextTypes.DEFAULT_TYPE):
+	name = network_watch.name_device(update.message.reply_to_message.message_id, update.message.text)
+	await update.message.reply_text(f"Dobrze, to „{name}”. Obwąchałam, może zostać.")
 
 # Caption that sends a photo straight to Pandora's album instead of Paperless
 CAT_CAPTIONS = ("kot", "pandora", "pandorka", "🐱", "🐈")
@@ -828,6 +882,10 @@ async def help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 			"/remind jutro tekst – przypomnienie rano (dziś, jutro, 25.12)\n"
 			"/reminders – lista przypomnień\n"
 			"/morning – poranna wiadomość teraz\n"
+			"/tydzien – podsumowanie tygodnia teraz (sama wysyłam je w niedzielę o 18:00)\n"
+			"/rok – podsumowanie roku (od 1 grudnia do końca stycznia, samo przychodzi 31 grudnia)\n"
+			"/vpn – internet przez dom, gdy jesteś w obcym Wi-Fi\n"
+			"odpowiedź na „Obcy w sieci” – nazwa dla tego urządzenia\n"
 			"/review – sprawdź kategorie ostatnich wydatków\n"
 			"/dieta – godziny przypomnień o cateringu (dostawa i posiłki, z drzemką 30 min)\n"
 			"/posilki – dzisiejsze posiłki z cateringu i co już zjedzone\n"
@@ -896,12 +954,19 @@ if __name__ == '__main__':
 	application.add_handler(CallbackQueryHandler(photo_button, pattern=r"^ph:"))
 	application.add_handler(MessageHandler(filters.PHOTO | filters.Document.ALL, photo_or_document))
 	application.job_queue.run_daily(send_morning, time=datetime.time(7, 30, tzinfo=ZoneInfo("Europe/Warsaw")))
+	application.job_queue.run_daily(send_recap, time=datetime.time(18, 0, tzinfo=ZoneInfo("Europe/Warsaw")), days=(0,))  # 0 = Sunday
+	application.add_handler(CommandHandler('tydzien', recap_now))
+	application.job_queue.run_daily(year_end, time=datetime.time(18, 0, tzinfo=ZoneInfo("Europe/Warsaw")))
+	application.add_handler(CommandHandler('rok', year_now))
+	application.add_handler(CommandHandler('vpn', vpn_command))
 	application.add_handler(CallbackQueryHandler(access_decision, pattern=r"^(accept|reject|remove):\d+$"))
 	application.add_handler(CommandHandler('dashboard', dashboard))
 	application.add_handler(CommandHandler('status', status))
 	application.add_handler(CommandHandler('piano', piano_songs))
 	# Owner's YouTube links go to the piano transcriber instead of the chat
 	owner_filter = filters.User(user_id=int(os.getenv("TELEGRAM_OWNER_ID")))
+	application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & owner_filter & StrangerAnswer(), name_stranger))
+	application.job_queue.run_repeating(announce_strangers, interval=60, first=30)
 	application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & owner_filter & filters.Regex(piano.YOUTUBE_RE), youtube_link))
 	application.add_handler(MessageHandler((filters.AUDIO | filters.VOICE) & owner_filter, audio_message))
 	application.add_handler(CallbackQueryHandler(piano_button, pattern=r"^pn:"))

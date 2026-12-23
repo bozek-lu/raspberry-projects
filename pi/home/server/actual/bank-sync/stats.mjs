@@ -7,6 +7,8 @@ const { ACTUAL_PASSWORD, ACTUAL_SYNC_ID } = process.env;
 const OUT = "/homepage-public/finance.json";
 // Per-category detail for the morning savings tip; kept out of Homepage's public folder
 const SPENDING_OUT = "/app/spending.json";
+// Last 7 full days and the bills expected next, for Pandora's Sunday recap; private like the one above
+const WEEK_OUT = "/app/week.json";
 // The everyday account in Actual; its name (the bank's) is private: ACTUAL_ACCOUNT in .env
 const ACCOUNT = process.env.ACTUAL_ACCOUNT || "Personal";
 const OWN_TRANSFERS = "Between my accounts";
@@ -101,5 +103,38 @@ writeJson(SPENDING_OUT, {
 			top_payees_4_months_zl: Object.fromEntries(Object.entries(c.payees).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, v]) => [n, zl(v)])),
 		}))
 		.sort((a, b) => b.avg_per_month_zl - a.avg_per_month_zl),
+});
+// The 7 days up to yesterday (today's payments reach the bank feed later) against the 7 before them
+const day = n => ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n));
+const week = since(day(-7), day(0));
+const payeeOf = t => payees[t.payee] ?? t.imported_payee ?? "?";
+const biggest = week.filter(t => t.amount < 0 && t.cat !== OWN_TRANSFERS).sort((a, b) => a.amount - b.amount)[0];
+
+// Monthly bills: the last three payments to a payee are about a month apart and about the same size
+const byPayee = {};
+for (const t of tx) if (t.amount < 0 && t.cat !== OWN_TRANSFERS) (byPayee[payeeOf(t)] ??= []).push(t);
+const noon = date => new Date(`${date}T12:00:00`);
+const bills = [];
+for (const [payee, list] of Object.entries(byPayee)) {
+	const last3 = list.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+	if (last3.length < 3) continue;
+	const gaps = [0, 1].map(i => Math.round((noon(last3[i].date) - noon(last3[i + 1].date)) / 86400000));
+	const amounts = last3.map(t => -t.amount);
+	if (gaps.some(g => g < 26 || g > 35) || Math.max(...amounts) > 1.3 * Math.min(...amounts)) continue;
+	const due = noon(last3[0].date);
+	const dayOfMonth = due.getDate();
+	due.setMonth(due.getMonth() + 1);
+	if (due.getDate() !== dayOfMonth) due.setDate(0); // 31st -> the last day of a shorter month
+	const date = ymd(due);
+	if (date > day(0) && date <= day(7)) bills.push({ date, payee, amount: pln(amounts[0]) });
+}
+writeJson(WEEK_OUT, {
+	from: day(-7),
+	to: day(-1),
+	spent: pln(spent(week)),
+	previous: pln(spent(since(day(-14), day(-7)))),
+	top: topCategories(week, 3),
+	biggest: biggest ? { payee: payeeOf(biggest), amount: pln(-biggest.amount) } : null,
+	bills: bills.sort((a, b) => a.date.localeCompare(b.date)),
 });
 console.log(new Date().toISOString(), "stats written");

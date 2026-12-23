@@ -15,6 +15,10 @@ firmware from [tab5](https://github.com/bozek-lu/tab5).
 | `pi/home/backup/` | Nightly restic backup to Google Drive (see `restore.md`) |
 | `pi/home/server/diun/` | Telegram alerts when container images have updates |
 | `pi/home/server/paperless/` | Paperless-ngx for receipts and documents (tailnet only, `:8444`); one-time `setup.sh` |
+| `pi/home/network_watch.py` | Alert about a device the network scan (`network_devices.py`) sees for the first time; answer it with a name to save it |
+| `pi/home/recap.py` | Sunday 18:00 recap: spending, piano practice, home, reminders and expected bills (`/tydzien`) |
+| `pi/home/year_review.py` | Year in review, open from 1 December to 31 January: `year.json` for the Tab5, `/rok` and 31 December 18:00 in Telegram; money from `server/actual/bank-sync/year.mjs` |
+| `pi/home/vpn.py` | Browsing through home: is homepi ready as a Tailscale exit node (`/vpn`) |
 | `pi/home/receipts.py` | Photos/PDFs sent to Pandora go to Paperless and get linked to the matching Actual transaction |
 | `pi/home/piano.py`, `pi/home/server/piano/` | Piano songs for the EZ-310 tutor ([piano-tutor](https://github.com/bozek-lu/piano-tutor)), see below; song server on `:8095` for the Tab5 |
 | `pi/home/server/piano/tutor/` | Piano tutor for the iPad: page, practice stats, song library (`:8096`, tailnet `:8445`), see below |

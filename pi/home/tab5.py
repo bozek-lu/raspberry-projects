@@ -126,6 +126,35 @@ def watch():
 	return alerts
 
 
+def logged_events():
+	"""Every event kept in EVENTS_LOG, oldest first"""
+	try:
+		with open(EVENTS_LOG) as f:
+			return [json.loads(line) for line in f if line.strip()]
+	except (OSError, ValueError):
+		return []
+
+
+# ---------- piano practice on its SD card ----------
+
+def practice_sessions():
+	"""[{"ts", "seconds"}] played on the Tab5, or None when it does not answer"""
+	try:
+		raw = _get("/sd/piano/sessions.jsonl").decode()
+	except urllib.error.HTTPError as e:
+		return [] if e.code == 404 else None  # 404: never practised there
+	except Exception:
+		return None
+	sessions = []
+	for line in raw.splitlines():
+		try:
+			s = json.loads(line)
+			sessions.append({"ts": s["start"], "seconds": s["seconds"]})
+		except (ValueError, KeyError):
+			pass
+	return sessions
+
+
 # ---------- camera ----------
 
 def photo():

@@ -25,6 +25,8 @@
 - data/
 - data-backup-*/
 - spending.json
+- week.json
+- year.json
 - server/adguard/conf/
 - server/adguard/work/
 - server/homepage/public/
