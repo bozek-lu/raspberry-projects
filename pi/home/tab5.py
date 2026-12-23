@@ -135,6 +135,34 @@ def logged_events():
 		return []
 
 
+# ---------- reminders (reminders.py) ----------
+
+def poke():
+	"""Tell the Tab5 to read reminders.json now. False when it does not answer (it reads the file by itself later)."""
+	try:
+		with urllib.request.urlopen(urllib.request.Request(TAB5 + "/refresh", method="POST", data=b""), timeout=6):
+			return True
+	except urllib.error.HTTPError:
+		return True  # firmware without /refresh: it reads the file every 30 s
+	except Exception:
+		return False
+
+
+def reminder_answers(after):
+	"""What was tapped on the Tab5's reminder card since event number after (None: start from now).
+	Returns (newest event number, [(reminder id, minutes to snooze or 0 for done, Unix time)])."""
+	data = json.loads(_get(f"/events.json?after={0xFFFFFFFF if after is None else after}"))
+	last = int(data.get("last", 0))
+	if after is not None and last < after:  # its counter started over
+		return last, []
+	answers = []
+	for e in data.get("events", []):
+		if e.get("type") in ("reminder_done", "reminder_snooze"):
+			rid, _, minutes = e.get("text", "").partition(" ")
+			answers.append((rid, int(minutes) if minutes.isdigit() else 0, e.get("time") or time.time()))
+	return last, answers
+
+
 # ---------- piano practice on its SD card ----------
 
 def practice_sessions():

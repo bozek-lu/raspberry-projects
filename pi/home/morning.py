@@ -6,6 +6,7 @@ import bot_stats
 import claude_limits
 import pi_status
 import pandora
+import reminders
 import weather
 from claude_client import ask_claude
 
@@ -14,48 +15,6 @@ SPENDING_PATH = "/home/lbx/server/actual/bank-sync/spending.json"
 BACKUP_STATUS_PATH = "/home/lbx/backup_status.json"
 # Not worth suggesting cuts in: family, fixed bills and money moved to Revolut
 NO_CUT_CATEGORIES = {"Family & friends", "Housing fees", "Energy, internet & phone", "Health & insurance", "Bank fees", "Revolut", "Uncategorized"}
-REMINDERS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pandora_reminders.json")
-
-
-def load_reminders():
-	try:
-		with open(REMINDERS_PATH) as f:
-			return json.load(f)
-	except FileNotFoundError:
-		return []
-
-
-def save_reminders(reminders):
-	with open(REMINDERS_PATH + ".tmp", "w") as f:
-		json.dump(reminders, f, indent=1, ensure_ascii=False)
-	os.replace(REMINDERS_PATH + ".tmp", REMINDERS_PATH)
-
-
-def parse_date(word):
-	# Accepts "dziś", "jutro", "DD.MM" or "YYYY-MM-DD"; returns None if it is not a date
-	today = datetime.date.today()
-	word = word.lower()
-	if word in ("dziś", "dzis", "dzisiaj"):
-		return today
-	if word == "jutro":
-		return today + datetime.timedelta(days=1)
-	try:
-		return datetime.date.fromisoformat(word)
-	except ValueError:
-		pass
-	try:
-		day, month = (int(x) for x in word.split("."))
-		date = datetime.date(today.year, month, day)
-		return date if date >= today else date.replace(year=today.year + 1)
-	except ValueError:
-		return None
-
-
-def add_reminder(date, text):
-	reminders = load_reminders()
-	reminders.append({"date": date.isoformat(), "text": text})
-	reminders.sort(key=lambda r: r["date"])
-	save_reminders(reminders)
 
 
 def tip():
@@ -122,12 +81,10 @@ def backup_line():
 
 def build_message():
 	today = datetime.date.today()
-	reminders = load_reminders()
-	due = [r for r in reminders if r["date"] <= today.isoformat()]
 	lines = [pandora.greeting(), "", weather.message()]
+	due = reminders.take_morning(today)
 	if due:
-		lines += ["", "📌 Miałam ci przypomnieć:"] + [f"• {r['text']}" for r in due]
-		save_reminders([r for r in reminders if r not in due])
+		lines += ["", "📌 Miałam ci przypomnieć:"] + [f"• {text}" for text in due]
 	idea = tip()
 	if idea:
 		lines += ["", f"💡 {idea}"]

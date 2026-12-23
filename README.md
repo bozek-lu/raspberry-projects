@@ -16,6 +16,7 @@ firmware from [tab5](https://github.com/bozek-lu/tab5).
 | `pi/home/server/diun/` | Telegram alerts when container images have updates |
 | `pi/home/server/paperless/` | Paperless-ngx for receipts and documents (tailnet only, `:8444`); one-time `setup.sh` |
 | `pi/home/network_watch.py` | Alert about a device the network scan (`network_devices.py`) sees for the first time; answer it with a name to save it |
+| `pi/home/reminders.py` | Reminders for a day (morning message) or a time (Telegram and the Tab5, or only the Tab5), see below |
 | `pi/home/recap.py` | Sunday 18:00 recap: spending, piano practice, home, reminders and expected bills (`/tydzien`) |
 | `pi/home/year_review.py` | Year in review, open from 1 December to 31 January: `year.json` for the Tab5, `/rok` and 31 December 18:00 in Telegram; money from `server/actual/bank-sync/year.mjs` |
 | `pi/home/vpn.py` | Browsing through home: is homepi ready as a Tailscale exit node (`/vpn`) |
@@ -136,6 +137,10 @@ flowchart LR
 - `/tab5` shows the Tab5's state and firmware; at 03:30 Pandora installs the newest GitHub release
   (`firmware-latest`) when it is newer than what runs (`POST /update`; the Tab5 downloads it itself), and
   `/tab5 update` does it now.
+- **Reminders** (`reminders.py`): `/remind za 20 minut wyjąć pranie`, `/remind jutro 9:00 ...`, or a plain
+  "przypomnij mi za godzinę ...". With a time they ring in Telegram and on the Tab5; `/remind tab5 18:30 ...`, "tylko na tab5"
+  or the button under Pandora's answer keeps one on the Tab5 only. With just a day they come in the morning message (Tab5 only: 7:30).
+  Done or Snooze in one place clears the other. `reminders.json` gives the Tab5 the coming ones ahead of time; `/reminders` lists and deletes.
 - **Walkie-talkie** (`server/tab5/talk.py`, service `tab5-talk`, page `talk.html`, Homepage tile "Talk to the
   Tab5"): hold the button (or the space bar) in the browser and the Tab5 plays it; hold Talk on the Tab5 and
   the page plays it. One speaker at a time. The Tab5 opens its microphone only while a finger holds Talk on

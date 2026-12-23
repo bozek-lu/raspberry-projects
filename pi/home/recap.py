@@ -7,6 +7,7 @@ import os
 import diet
 import morning
 import pandora
+import reminders
 import tab5
 import vpn
 from claude_client import ask_claude
@@ -72,10 +73,11 @@ def home_lines(strangers, tab5_events, now):
 	return lines
 
 
-def coming_lines(reminders, bills, today):
+def coming_lines(items, bills, today):
 	"""Reminders and expected bills for the next 7 days, in date order"""
 	end = (today + datetime.timedelta(days=7)).isoformat()
-	items = [(r["date"], r["text"]) for r in reminders if today.isoformat() < r["date"] <= end]
+	# Reminders meant only for the Tab5 stay there
+	items = [(r["date"], r["text"]) for r in items if r["where"] != "tab5" and today.isoformat() < r["date"] <= end]
 	items += [(b["date"], f"zwykle płacisz: {b['payee']}, ok. {b['amount']}") for b in bills if today.isoformat() < b["date"] <= end]
 	if today < diet.END <= today + datetime.timedelta(days=7):
 		items.append((diet.END.isoformat(), "ostatni dzień cateringu"))
@@ -95,7 +97,7 @@ def facts(now=None):
 	days = vpn.state()["days_left"]
 	if days is not None and days < KEY_WARNING_DAYS:
 		lines.append(f"🔑 Klucz homepi w Tailscale wygasa za {days} dni: odnów go, inaczej stracisz dostęp spoza domu")
-	return "\n".join(lines + [""] + coming_lines(morning.load_reminders(), (week or {}).get("bills", []), today))
+	return "\n".join(lines + [""] + coming_lines(reminders.load(), (week or {}).get("bills", []), today))
 
 
 def comment(text):
