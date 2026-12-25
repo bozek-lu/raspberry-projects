@@ -6,8 +6,10 @@ import urllib.request
 from zoneinfo import ZoneInfo
 
 # Results, prizes, jackpots and statistics from LOTTO OpenAPI (developers.lotto.pl); key in ~/.env as LOTTO_API_KEY
+# Tickets bought on lotto.pl come from its emails (lotto_tickets.py); sets typed in with /lotto dodaj are kept here.
 API = "https://developers.lotto.pl/api/open/v1/lotteries/"
 NUMBERS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pandora_lotto.json")
+TILE_PATH = "/home/lbx/server/homepage/public/lotto.json"
 SPENDING_PATH = "/home/lbx/server/actual/bank-sync/spending.json"
 HOT_COLD_MONTHS = 6
 # Prize tier in draw-prizes -> numbers matched
@@ -143,6 +145,7 @@ def wins_text(won):
 
 
 def message():
+	import lotto_tickets
 	try:
 		d = fetch()
 		hot, cold, draws = hot_and_cold()
@@ -166,6 +169,7 @@ def message():
 		if total:
 			line += f" 🎉 Mrrr, wygrałeś {_money(total)}! Część jest moja, na karmę."
 		lines.append(line)
+	lines += lotto_tickets.message_lines(draw["date"].isoformat())
 	lines.append(f"💰 Kumulacje: Lotto {_when(d['next_lotto'])} {_money(d['pot'])}" + (f" (Plus {_money(d['pot_plus'])})" if d["pot_plus"] else "")
 		+ f" · Eurojackpot {_when(d['next_euro'])} {_money(d['euro_pot'])}")
 	lines.append(f"🔥 Najczęściej ({draws} losowań, {HOT_COLD_MONTHS} mies.): {_fmt(hot)} · ❄️ najrzadziej: {_fmt(cold)}")
@@ -176,20 +180,30 @@ def message():
 
 
 def tile():
-	# Fields for the Homepage "Lotto" tile
+	# Fields for the Homepage "Lotto" tile, also shown on the Tab5
+	import lotto_tickets
 	d = fetch()
 	lotto, won = d["lotto"], d["won"]
 	draw, plus = lotto["Lotto"], lotto.get("LottoPlus")
 	sets = my_results(lotto, won)
+	typed_in = "; ".join(" ".join(f"{label} {len(hits)}/6" for label, hits, _ in games) for _, games, _ in sets)
+	checked = lotto_tickets.of_draw(draw["date"].isoformat())
 	spent = spending()
 	return {
 		"last_draw": f"{_day(draw)}: {_fmt(draw['numbers'])}",
 		"plus": _fmt(plus["numbers"]) if plus else "–",
 		"prizes": wins_text(won) or "–",
-		"my_sets": "; ".join(" ".join(f"{label} {len(hits)}/6" for label, hits, _ in games) for _, games, _ in sets) or "none saved (/lotto dodaj)",
-		"my_won": _money(sum(total for *_, total in sets)),
+		"my_sets": "; ".join(filter(None, (lotto_tickets.tile_sets(), typed_in))) or "no ticket for the next draw",
+		"my_won": _money(sum(total for *_, total in sets) + sum(result["won"] for _, result in checked)),
 		"next_lotto": f"{_when(d['next_lotto'])} · {_money(d['pot'])}" + (f" (Plus {_money(d['pot_plus'])})" if d["pot_plus"] else ""),
 		"next_euro": f"{_when(d['next_euro'])} · {_money(d['euro_pot'])}",
 		"spent_month": f"{spent['this_month_zl']} zł (last month {spent['last_month_zl']} zł)" if spent else "–",
 		"updated": datetime.datetime.now(WARSAW).strftime("%d.%m %H:%M"),
 	}
+
+
+def write_tile():
+	data = tile()
+	with open(TILE_PATH + ".tmp", "w") as f:
+		json.dump(data, f, ensure_ascii=False)
+	os.replace(TILE_PATH + ".tmp", TILE_PATH)

@@ -146,6 +146,14 @@ flowchart LR
   nothing that writes. Sums are computed in Python. It works only in the owner's private chat; in a group she has no data.
   What a lookup returns goes to Claude. Reminders meant only for the Tab5 are left out, she just says how many there are.
   Test one without Claude: `~/.venvs/telebot/bin/python home_data.py spending '{"group_by": "category"}'`.
+- **Emails** (`mails.py`): Pandora has a mailbox of her own, and the owner's mail forwards chosen senders to it. A Google Apps
+  Script there (`gmail/Code.gs`) lists the emails and hands them over by id. It does not know what they are for, so a new kind
+  of email needs a change only in `mails.py`. Every 10 minutes she reads the new ones. Senders in `HANDLERS` have their own code
+  (lotto.pl); for the others Claude gets the text and says what it is. She sends a summary, offers a reminder when there is a last
+  day to act, and puts attached receipts and bills into Paperless and the budget. Adverts are skipped.
+- **Lotto tickets** (`lotto_tickets.py`): lotto.pl emails every order, and `mails.py` passes those on. After each draw she sends the
+  hits and the prize for every set, Lotto and Plus. `/lotto`, the Homepage tile, the Tab5 and questions in chat use the same
+  tickets (`~/pandora_lotto_tickets.json`). Other games are not checked, she says so once per order.
 - **Reminders** (`reminders.py`): `/remind za 20 minut wyjąć pranie`, `/remind jutro 9:00 ...`, or a plain
   "przypomnij mi za godzinę ...". With a time they ring in Telegram and on the Tab5; `/remind tab5 18:30 ...`, "tylko na tab5"
   or the button under Pandora's answer keeps one on the Tab5 only. With just a day they come in the morning message (Tab5 only: 7:30).
@@ -187,7 +195,7 @@ and reloads the backup timer when its units change. It never deletes files on th
 
 Nothing secret is committed. Real values live only on the Pi:
 
-- `~/.env` - Telegram, Claude, Lotto tokens (bot + scripts read env vars)
+- `~/.env` - Telegram, Claude, Lotto tokens (bot + scripts read env vars); `LOTTO_MAIL_URL` and `LOTTO_MAIL_KEY`: the script in Pandora's mailbox (all of its emails, not only Lotto)
 - `~/server/actual/bank-sync/.env` `ACTUAL_ACCOUNT`: the everyday account's name in Actual (it names the bank)
 - `~/.env` private settings, read by `pi/home/private_settings.py`: `OWNER_NAME` (Pandora's persona),
   `HOMEPI_TAILNET` (the Pi's Tailscale name for HTTPS links), `HOME_LATITUDE` / `HOME_LONGITUDE` / `HOME_PLACE`

@@ -1,15 +1,7 @@
-import json
-import os
-
 from dotenv import load_dotenv
 
 import lotto
 
-# Writes the Homepage "Lotto" tile data (run hourly by cron)
-OUT = "/home/lbx/server/homepage/public/lotto.json"
-
+# Writes the Homepage "Lotto" tile data (cron at 7:00 and 23:00; the bot also does it after a new ticket or a checked draw)
 load_dotenv("/home/lbx/.env")
-data = lotto.tile()
-with open(OUT + ".tmp", "w") as f:
-	json.dump(data, f, ensure_ascii=False)
-os.replace(OUT + ".tmp", OUT)
+lotto.write_tile()

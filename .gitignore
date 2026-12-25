@@ -17,6 +17,10 @@ organize.local.json
 pandora_access.json
 # Catering menu (dishes, order) and which meals were eaten: only on the Pi
 pandora_diet*.json
+# Lotto numbers and tickets: only on the Pi
+pandora_lotto*.json
+# What was in the owner's emails: only on the Pi
+pandora_mails*.json
 
 # Data and noise
 __pycache__/

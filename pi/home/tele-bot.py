@@ -10,6 +10,8 @@ import pi_status
 import morning
 import bot_stats
 import lotto
+import lotto_tickets
+import mails
 import pandora
 import review
 import receipts
@@ -730,7 +732,7 @@ async def lotto_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 			return
 		sets = lotto.my_numbers() + [numbers]
 		lotto.save_numbers(sets)
-		await update.message.reply_text(f"🎟️ Zapamiętałam zestaw {len(sets)}: {' '.join(map(str, numbers))}. Rano sprawdzę, czy stać cię na lepszą karmę.")
+		await update.message.reply_text(f"🎟️ Zapamiętałam zestaw {len(sets)}: {' '.join(map(str, numbers))}. Po losowaniu wpisz /lotto, a powiem, czy stać cię na lepszą karmę.")
 		return
 	if args and args[0] in ("usuń", "usun", "clear"):
 		lotto.save_numbers([])
@@ -738,6 +740,64 @@ async def lotto_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 		return
 	text = await asyncio.to_thread(lotto.message)
 	await update.message.reply_text(text or "Nie mogę znaleźć wyników, ktoś schował kulki pod kanapę.")
+
+async def mail_watch(context: ContextTypes.DEFAULT_TYPE):
+	"""Every 10 minutes: new emails in her mailbox, then the Lotto draws (the tickets come from those emails)"""
+	try:
+		for item in await asyncio.to_thread(mails.tick):
+			await send_mail(context, item)
+	except Exception as e:
+		# The draws must be checked also when an email makes trouble
+		logging.error(f"Emails: {type(e).__name__}: {e}")
+	await lotto_watch(context)
+
+async def send_mail(context: ContextTypes.DEFAULT_TYPE, item):
+	buttons = InlineKeyboardMarkup([[InlineKeyboardButton("⏰ Przypomnij mi", callback_data=f"ml:{item['due']}")]]) if item["due"] else None
+	message = await context.bot.send_message(owner_id(), item["text"][:4096], reply_markup=buttons,
+		disable_notification=item["silent"], disable_web_page_preview=True)
+	mails.sent(item)
+	if item["tab5"]:
+		notifications.add("info", item["tab5"])
+	for name in item["files"]:
+		path = None
+		try:
+			path = await asyncio.to_thread(mails.save_pdf, item["id"], name)
+		except Exception as e:
+			logging.error(f"Attachment not fetched: {type(e).__name__}: {e}")
+		if path:
+			context.application.create_task(process_receipt(context, owner_id(), message.message_id, path, name, None))
+		else:
+			await context.bot.send_message(owner_id(), f"❌ Nie udało mi się wyjąć z e-maila pliku {name}. Przyślij mi go sam.", reply_to_message_id=message.message_id)
+
+async def mail_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+	"""Remind me: the first line of her message, in the morning message of the day before"""
+	query = update.callback_query
+	if not is_owner(update):
+		await query.answer(pandora.NO_ACCESS)
+		return
+	day = mails.reminder_for(query.data.split(":")[1])
+	if not day:
+		await query.answer("Za późno, ten dzień już minął.")
+	else:
+		text = query.message.text.split("\n")[0].split(" ", 1)[-1]
+		reminders.add(day, text[:reminders.MAX_TEXT])
+		await query.answer(f"Przypomnę rano {day:%d.%m}.")
+	await query.edit_message_reply_markup(None)
+
+async def lotto_watch(context: ContextTypes.DEFAULT_TYPE):
+	"""The result of each draw that the tickets are in"""
+	waiting = await asyncio.to_thread(lotto_tickets.tick)
+	for item in waiting:
+		await stickers.send(context.bot, owner_id(), "party" if item["won"] else "lotto")
+		await context.bot.send_message(owner_id(), item["text"][:4096], disable_notification=item["silent"])
+		lotto_tickets.sent(item)
+		if item["tab5"]:
+			notifications.add("info", item["tab5"])
+	if waiting:
+		try:
+			await asyncio.to_thread(lotto.write_tile)
+		except Exception as e:
+			logging.warning(f"Lotto tile not written: {type(e).__name__}: {e}")
 
 # ---------- reminders (reminders.py): Telegram and the Tab5, or the Tab5 alone ----------
 
@@ -1080,7 +1140,7 @@ async def help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 			"/posilki – dzisiejsze posiłki z cateringu i co już zjedzone\n"
 			"zdjęcie – zapytam: 🧾 paragon czy 🐱 do albumu (podpis „kot” = od razu do albumu, inny podpis = paragon z tym tytułem)\n"
 			"plik albo PDF – prosto do Paperless i do budżetu (najczytelniejsze paragony)\n"
-			"/lotto – ostatnie losowanie (dodaj 1 2 3 4 5 6 – twoje liczby, usuń – zapomnij je)\n"
+			"/lotto – ostatnie losowanie i twoje kupony z lotto.pl (czytam je z e-maili i sama piszę po losowaniu); dodaj 1 2 3 4 5 6 – liczby z papierowego kuponu, usuń – zapomnij je\n"
 			"link do YouTube albo plik audio – pobiorę do kolejki i spiszę nuty (MIDI) dla keyboardu: szybko, dokładnie albo na komputerze\n"
 			"plik MIDI – od razu do piosenek dla keyboardu\n"
 			"/piano – lista piosenek, /piano kolejka – co czeka na spisanie nut, /piano komputer – jak spisać nuty na komputerze"
@@ -1141,6 +1201,8 @@ if __name__ == '__main__':
 	application.add_handler(CommandHandler('morning', morning_now))
 	application.add_handler(CommandHandler('review', review_now))
 	application.add_handler(CommandHandler('lotto', lotto_command))
+	application.job_queue.run_repeating(mail_watch, interval=600, first=45)
+	application.add_handler(CallbackQueryHandler(mail_button, pattern=r"^ml:"))
 	application.add_handler(CallbackQueryHandler(review_button, pattern=r"^rv:"))
 	application.add_handler(CallbackQueryHandler(receipt_button, pattern=r"^rc:"))
 	application.add_handler(CallbackQueryHandler(duplicate_button, pattern=r"^rd:"))
