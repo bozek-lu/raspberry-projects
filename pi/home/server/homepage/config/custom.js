@@ -35,7 +35,7 @@
 	}
 
 	function fix(root) {
-		for (const a of root.querySelectorAll ? root.querySelectorAll(`a[href*="${TAILNET}"]`) : []) {
+		for (const a of root.querySelectorAll ? root.querySelectorAll('a[href*=".ts.net"]') : []) {
 			const href = local(a.href);
 			if (href !== a.href) a.href = href;
 		}
