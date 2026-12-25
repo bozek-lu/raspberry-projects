@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#14161a">
 <title>Piano tutor</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAYFBMVEXyqTsXFBLz7eRUOCYAAACMjpr61mA+NS9uQj7I1k6wSkrYeHQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACnPYZbAAAAIHRSTlP/////AP////////8AAAAAAAAAAAAAAAAAAAAAAAAAAMG7vVYAAAChSURBVHjapZONDsMgCIQ5a/1p3/99V8rmxCE22cWmyn0FSQPFGGkqNj2fCXJ9mtsp0UJpxafxBO3jF1AENMAVUDpCHRpQ0FQG4P0RkJGvxYQBoAdgA1UK1BlQxZKXXaLTYIcQtH8F7AznuchwHLMMpAHj/7p3/BPYRBwed5sA3IF0EfZPNxLTQG5AtgHuff/uFcCG9TwFHN2z5QJPhncx/i9pbgSO+D8UjAAAAABJRU5ErkJggg==">
 <style>
 :root {
 	--bg: #14161a; --panel: #1e2128; --line: #2f3440; --button: #2a2e37; --text: #e8eaed; --dim: #9aa0a6;
@@ -51,6 +52,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 	font-size: 20px; text-align: center; pointer-events: none; }
 #banner small { display: block; margin-top: 8px; font-size: 15px; color: var(--dim); }
 #banner:empty { display: none; }
+.pandora { width: 96px; height: 96px; image-rendering: pixelated; }
+#banner .pandora { display: block; margin: 0 auto 12px; }
+.libhead .pandora { width: 64px; height: 64px; margin-right: 14px; }
 #toast { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); background: var(--good); color: #062; font-weight: 600;
 	border-radius: 12px; padding: 10px 18px; opacity: 0; transition: opacity .3s; pointer-events: none; }
 #toast.show { opacity: 1; }
@@ -172,7 +176,7 @@ button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 
 <div id="lib">
 	<div id="libpanel">
-		<div class="libhead"><h1>Songs</h1><button id="libclose" aria-label="Close">✕</button></div>
+		<div class="libhead"><img class="pandora" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAYFBMVEXyqTsXFBLz7eRUOCYAAACMjpr61mA+NS9uQj7I1k6wSkrYeHQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACnPYZbAAAAIHRSTlP/////AP////////8AAAAAAAAAAAAAAAAAAAAAAAAAAMG7vVYAAAChSURBVHjapZONDsMgCIQ5a/1p3/99V8rmxCE22cWmyn0FSQPFGGkqNj2fCXJ9mtsp0UJpxafxBO3jF1AENMAVUDpCHRpQ0FQG4P0RkJGvxYQBoAdgA1UK1BlQxZKXXaLTYIcQtH8F7AznuchwHLMMpAHj/7p3/BPYRBwed5sA3IF0EfZPNxLTQG5AtgHuff/uFcCG9TwFHN2z5QJPhncx/i9pbgSO+D8UjAAAAABJRU5ErkJggg=="><h1 style="flex:1">Songs</h1><button id="libclose" aria-label="Close">✕</button></div>
 		<h2>Practice</h2>
 		<div class="tiles">
 			<div class="tile"><span>Today</span><b id="stToday">–</b></div>
@@ -1043,6 +1047,11 @@ $("lib").onclick = e => { if (e.target.id === "lib") closeLibrary(); };
 // ---------------------------------------------------------------- controls
 
 let bannerText = null, toastTimer = null;
+// Pandora, from the tab5 repository's scripts/pandora_art.py
+const PANDORA = {
+	piano: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAYFBMVEXyqTsXFBLz7eRUOCYAAACMjpr61mA+NS9uQj7I1k6wSkrYeHQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACnPYZbAAAAIHRSTlP/////AP////////8AAAAAAAAAAAAAAAAAAAAAAAAAAMG7vVYAAAChSURBVHjapZONDsMgCIQ5a/1p3/99V8rmxCE22cWmyn0FSQPFGGkqNj2fCXJ9mtsp0UJpxafxBO3jF1AENMAVUDpCHRpQ0FQG4P0RkJGvxYQBoAdgA1UK1BlQxZKXXaLTYIcQtH8F7AznuchwHLMMpAHj/7p3/BPYRBwed5sA3IF0EfZPNxLTQG5AtgHuff/uFcCG9TwFHN2z5QJPhncx/i9pbgSO+D8UjAAAAABJRU5ErkJggg==",
+	trophy: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAYFBMVEU0aKAXFBL61mAAAAA+NS96VDjz7eRuQj7ieDToUFrI1k6wSkr///9+xG7ilr7YeHQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADKTiTjAAAAIHRSTlP///8A////////////////AAAAAAAAAAAAAAAAAAAAADUXZwcAAAC9SURBVHjarZOLDoMgDEVbYKA49f//dlAea4uYJe7GaOg9lAoUrLUwVTbv/EwA9/d9JOi9rjp+HPCLxokkY+DfwmFommpEEIjJeAsEAyPSwEAHoAIBu8IlkAyHLj2ZuFgCOUAViRoJiGWBWAHgPpARsX/qdhr2Y1IlujTbey/9FBBAz3CeLMOSpTJs2zfDq0imaECOKIDXOTvQp8C4C+qaa2C4rOW43HyNZ4BtJVQAtZ3ak+4LAU4D1N337f8Bup0EU/HFmYgAAAAASUVORK5CYII=",
+};
 function banner(title, detail) { bannerText = title ? [title, detail] : null; refresh(); }
 function toast(text) {
 	$("toast").textContent = text;
@@ -1072,9 +1081,9 @@ function refresh() {
 	const s = E.stats, total = s.good + s.bad;
 	$("stats").innerHTML = total ? `<b>✓ ${s.good}</b> <i>✗ ${s.bad}</i>` : "";
 	let b = bannerText;
-	if (!b && !E.song) b = ["Choose a song", "Lit keys show what to play. Wait for me: the song waits for the right keys."];
-	else if (!b && E.done) b = ["Well done!", total ? `${Math.round(100 * s.good / total)}% right · ✓ ${s.good} ✗ ${s.bad}` : ""];
-	$("banner").innerHTML = b ? esc(b[0]) + (b[1] ? `<small>${esc(b[1])}</small>` : "") : "";
+	if (!b && !E.song) b = ["Choose a song", "Lit keys show what to play. Wait for me: the song waits for the right keys.", "piano"];
+	else if (!b && E.done) b = ["Well done!", total ? `${Math.round(100 * s.good / total)}% right · ✓ ${s.good} ✗ ${s.bad}` : "", "trophy"];
+	$("banner").innerHTML = b ? (b[2] ? `<img class="pandora" alt="" src="${PANDORA[b[2]]}">` : "") + esc(b[0]) + (b[1] ? `<small>${esc(b[1])}</small>` : "") : "";
 }
 
 $("song").onchange = e => { bannerText = null; loadSong(e.target.value); };

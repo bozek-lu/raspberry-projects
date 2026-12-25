@@ -1,5 +1,5 @@
 title: homepi
-favicon: https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/raspberry-pi.png
+favicon: /pandora/sit.png
 theme: dark
 color: slate
 headerStyle: boxed
@@ -11,32 +11,32 @@ layout:
   Raspberry Pi:
     style: row
     columns: 3
-    icon: raspberry-pi.png
+    icon: /pandora/raspberry.png
   Budget:
     style: row
     columns: 2
-    icon: mdi-cash
+    icon: /pandora/money.png
   Monitoring:
     style: row
     columns: 3
-    icon: mdi-chart-line
+    icon: /pandora/chart.png
   Today:
     style: row
     columns: 1
-    icon: mdi-weather-partly-cloudy
+    icon: /pandora/calendar.png
   Smart home:
     style: row
     columns: 2
-    icon: home-assistant.png
+    icon: /pandora/sleep.png
   Network:
     style: row
     columns: 2
-    icon: mdi-lan
+    icon: /pandora/wifi.png
   Apps:
     style: row
     columns: 3
-    icon: mdi-apps
+    icon: /pandora/computer.png
   Management:
     style: row
     columns: 3
-    icon: mdi-tools
+    icon: /pandora/gear.png

@@ -19,7 +19,7 @@ firmware from [tab5](https://github.com/bozek-lu/tab5).
 | `pi/home/reminders.py` | Reminders for a day (morning message) or a time (Telegram and the Tab5, or only the Tab5), see below |
 | `pi/home/outbox.py` | Keeps everything Pandora sends to the owner and hands it to the Tab5 (`:8100`), see below |
 | `pi/home/chatter.py` | Pandora's own remarks on the Tab5, at most 5 a day, see below |
-| `pi/home/stickers.py`, `pi/home/pandora_art/` | Pixel-art stickers before the messages she starts herself; drawn by the tab5 repository's `scripts/pandora_art.py` |
+| `pi/home/stickers.py`, `pi/home/pandora_art/` | Pixel-art stickers: one for each command and for whatever she starts herself, at most one every 10 minutes in chat. The same pictures are the dashboard's icons (`server/homepage/pandora/`). All made by the tab5 repository's `scripts/pandora_art.py` (`stickers`, `web`) |
 | `pi/home/home_data.py` | Read-only lookups for the owner's chat with Pandora: spending, documents, weather, piano, meals, reminders, home, see below |
 | `pi/home/recap.py` | Sunday 18:00 recap: spending, piano practice, home, reminders and expected bills (`/tydzien`) |
 | `pi/home/year_review.py` | Year in review, open from 1 December to 31 January: `year.json` for the Tab5, `/rok` and 31 December 18:00 in Telegram; money from `server/actual/bank-sync/year.mjs` |

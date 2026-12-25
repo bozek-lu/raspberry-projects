@@ -43,6 +43,8 @@
 # --- tracked: bot + helper scripts in ~ ---
 + /*.py
 + /*.sh
++ /pandora_art/
++ /pandora_art/*.webp
 + /TelegramBot/
 + /TelegramBot/*.py
 + /TelegramBot/README.md
@@ -58,6 +60,8 @@
 + /server/homepage/config/*.yaml
 + /server/homepage/config/*.css
 + /server/homepage/config/*.js
++ /server/homepage/pandora/
++ /server/homepage/pandora/*.png
 + /server/diun/
 + /server/diun/env.example
 + /server/paperless/

@@ -1,3 +1,5 @@
+- logo:
+    icon: /pandora/wave.png
 - resources:
     label: homepi
     cpu: true

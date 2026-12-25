@@ -1,6 +1,6 @@
 - Today:
     - Weather:
-        icon: mdi-weather-partly-rainy
+        icon: /pandora/cloud.png
         href: https://open-meteo.com/
         description: Forecast for today, refreshed every 30 minutes
         widget:
@@ -23,7 +23,7 @@
               label: Sunrise – sunset
 
     - Meals:
-        icon: mdi-food-variant
+        icon: /pandora/chef.png
         description: Catering menu (Pandora reminders), refreshed every minute
         widget:
           type: customapi
@@ -41,7 +41,7 @@
               label: Kolacja
 
     - Lotto:
-        icon: mdi-clover
+        icon: /pandora/lotto.png
         href: https://www.lotto.pl/lotto/wyniki-i-wygrane
         description: Official LOTTO API, refreshed at 7:00 and 23:00
         widget:
@@ -71,7 +71,7 @@
 
 - Raspberry Pi:
     - Status:
-        icon: raspberry-pi.png
+        icon: /pandora/raspberry.png
         description: Updated every minute
         widget:
           type: customapi
@@ -92,7 +92,7 @@
             - field: updated
               label: Updated
     - Tab5:
-        icon: mdi-tablet-dashboard
+        icon: /pandora/tablet.png
         href: https://{{HOMEPAGE_VAR_TAILNET}}:8446
         description: Living-room dashboard, live view (tab5.local on the LAN)
         widget:
@@ -116,11 +116,11 @@
             - field: updated
               label: Updated
     - Talk to the Tab5:
-        icon: mdi-radio-handheld
+        icon: /pandora/talk.png
         href: https://{{HOMEPAGE_VAR_TAILNET}}:8447
         description: Walkie-talkie with the living room
     - Telegram bot:
-        icon: telegram.png
+        icon: /pandora/wave.png
         href: https://web.telegram.org
         description: "Pandora: /help for all commands"
         widget:
@@ -152,7 +152,7 @@
             - field: last_activity
               label: Last activity
     - Piano tutor:
-        icon: mdi-piano
+        icon: /pandora/piano.png
         href: https://{{HOMEPAGE_VAR_TAILNET}}:8445
         description: "EZ-310 key lights: open on the iPad in the Web MIDI Browser app"
         widget:
@@ -186,7 +186,7 @@
 
 - Budget:
     - This month:
-        icon: mdi-wallet
+        icon: /pandora/money.png
         href: https://{{HOMEPAGE_VAR_TAILNET}}
         description: Everyday account, from Actual Budget
         widget:
@@ -204,7 +204,7 @@
             - field: top_month
               label: Top categories
     - Overview:
-        icon: mdi-chart-box
+        icon: /pandora/chart.png
         href: https://{{HOMEPAGE_VAR_TAILNET}}
         description: Everyday account
         widget:
@@ -224,7 +224,7 @@
             - field: updated
               label: Updated
     - Receipts:
-        icon: mdi-receipt-text
+        icon: /pandora/receipt.png
         href: https://{{HOMEPAGE_VAR_TAILNET}}:8444
         description: Sent to Pandora, kept in Paperless, linked in Actual
         widget:
@@ -316,7 +316,7 @@
           username: "{{HOMEPAGE_VAR_ADGUARD_USER}}"
           password: "{{HOMEPAGE_VAR_ADGUARD_PASS}}"
     - Devices on network:
-        icon: mdi-lan
+        icon: /pandora/detective.png
         description: LAN scan every 2 hours; names in ~/network_names.json on the Pi
         widget:
           type: customapi
@@ -377,7 +377,7 @@
         server: local
         container: homepage
     - Claude:
-        icon: si-anthropic
+        icon: /pandora/robot.png
         href: https://claude.ai/settings/usage
         widget:
           type: customapi

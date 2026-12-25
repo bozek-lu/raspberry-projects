@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Talk to the Tab5</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAYFBMVEXieDQXFBL61mDz7eQAAAA+NS+MjpomIj5uQj7I1k7oUFqwSkrYeHR+xG4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADex0WuAAAAIHRSTlP/////AP///////////wAAAAAAAAAAAAAAAAAAAAAAALhXOcsAAAC5SURBVHjapZOJEoMgDEQTOQoe//+7DQGFhKPtdMcZDftcImPAWgtTJXPlJwLGvvcAhonJmwkgwkyjvwIM/JvwACg9FF/BK4LgaruVl0JD5EIDAR+FArySagKiQ0dXIgpwXRXAFsBBAinmDeIMiNnKt75JJQUYY6RPCwTwo0w4zw8JxzFLAAlA16ToM9cqYQRME0bn0J1EAvZ98/5HwLnaxHCLFtBaAvZuoQCobRpP/l8YcBrg6V6P/xuN8QTtoOwalwAAAABJRU5ErkJggg==">
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: flex; justify-content: center; padding: 24px 16px;
          background: #0f1218; color: #e8ecf3; font: 16px/1.45 system-ui, sans-serif; }
   main { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 18px; }
-  h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  h1 { margin: 0; font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 16px; }
+  h1 img { width: 96px; height: 96px; image-rendering: pixelated; }
   #state { display: flex; align-items: center; gap: 10px; min-height: 28px; }
   #dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #8b94a7; }
   #talk, #join { width: 100%; border: 0; border-radius: 20px; font: inherit; cursor: pointer; }
@@ -34,7 +36,7 @@
 </head>
 <body>
 <main>
-  <h1>Talk to the Tab5</h1>
+  <h1><img alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAYFBMVEXieDQXFBL61mDz7eQAAAA+NS+MjpomIj5uQj7I1k7oUFqwSkrYeHR+xG4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADex0WuAAAAIHRSTlP/////AP///////////wAAAAAAAAAAAAAAAAAAAAAAALhXOcsAAAC5SURBVHjapZOJEoMgDEQTOQoe//+7DQGFhKPtdMcZDftcImPAWgtTJXPlJwLGvvcAhonJmwkgwkyjvwIM/JvwACg9FF/BK4LgaruVl0JD5EIDAR+FArySagKiQ0dXIgpwXRXAFsBBAinmDeIMiNnKt75JJQUYY6RPCwTwo0w4zw8JxzFLAAlA16ToM9cqYQRME0bn0J1EAvZ98/5HwLnaxHCLFtBaAvZuoQCobRpP/l8YcBrg6V6P/xuN8QTtoOwalwAAAABJRU5ErkJggg==">Talk to the Tab5</h1>
   <div id="state" role="status"><span id="dot"></span><span id="text">Not connected</span></div>
   <button id="join">Join</button>
   <button id="talk" disabled hidden>Hold to talk</button>

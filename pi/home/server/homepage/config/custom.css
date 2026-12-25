@@ -1,3 +1,8 @@
+/* Pandora's pixel art (pandora/*.png) stays sharp */
+img[src*="/pandora/"] {
+  image-rendering: pixelated;
+}
+
 /* Dark blue gradient behind the cards */
 html, body, #page_wrapper {
   background: radial-gradient(circle at 15% 0%, #1e3a5f 0%, #0f172a 45%, #020617 100%) fixed !important;

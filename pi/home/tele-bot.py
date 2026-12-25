@@ -51,6 +51,7 @@ class CountingBot(ExtBot):
 	# Every Bot API call goes through _post, so this counts all outgoing messages in one place and keeps them for the
 	# Tab5 (outbox.py). Trouble there must not look like a failed message.
 	async def _post(self, endpoint, data=None, **kwargs):
+		art = await stickers.before(self, endpoint, data or {})
 		result = await super()._post(endpoint, data, **kwargs)
 		# her stickers belong to the message that follows, which is counted and kept
 		is_send = endpoint.startswith("send") and endpoint not in ("sendChatAction", "sendSticker")
@@ -58,7 +59,10 @@ class CountingBot(ExtBot):
 			bot_stats.record_sent()
 		if is_send or endpoint in ("editMessageText", "editMessageCaption", "deleteMessage"):
 			try:
-				await asyncio.to_thread(outbox.sent if is_send else outbox.changed, endpoint, data or {}, result)
+				if is_send:
+					await asyncio.to_thread(outbox.sent, data or {}, result, art)
+				else:
+					await asyncio.to_thread(outbox.changed, endpoint, data or {}, result)
 			except Exception as e:
 				logging.warning(f"Not kept for the Tab5: {type(e).__name__}: {e}")
 		return result
@@ -67,9 +71,13 @@ class PandoraApplication(Application):
 	# What she sends while handling a message or a tap is an answer; the rest she started herself (outbox.answering)
 	async def process_update(self, update):
 		token = outbox.answering.set(True)
+		message = getattr(update, "effective_message", None)
+		turn = stickers.begin(getattr(message, "text", None), tap=update.callback_query.data if getattr(update, "callback_query", None) else None,
+			file=bool(getattr(message, "effective_attachment", None)))
 		try:
 			await super().process_update(update)
 		finally:
+			stickers.end(turn)
 			outbox.answering.reset(token)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -114,7 +122,7 @@ async def send_morning(context: ContextTypes.DEFAULT_TYPE):
 async def send_recap(context: ContextTypes.DEFAULT_TYPE):
 	"""Sundays at 18:00 and /tydzien"""
 	text = await asyncio.to_thread(recap.build_message)
-	await stickers.send(context.bot, owner_id(), "money")
+	await stickers.send(context.bot, owner_id(), "chart")
 	await context.bot.send_message(owner_id(), text[:4096], disable_web_page_preview=True)
 
 async def recap_now(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -125,7 +133,7 @@ async def recap_now(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def send_year(context: ContextTypes.DEFAULT_TYPE):
 	text = await asyncio.to_thread(year_review.message)
-	await stickers.send(context.bot, owner_id(), "party")
+	await stickers.send(context.bot, owner_id(), "calendar")
 	await context.bot.send_message(owner_id(), text[:4096], disable_web_page_preview=True)
 
 async def year_end(context: ContextTypes.DEFAULT_TYPE):
@@ -151,7 +159,7 @@ async def vpn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def announce_strangers(context: ContextTypes.DEFAULT_TYPE):
 	"""Every minute: a device the network scan saw for the first time (Telegram + the Tab5's Alerts panel)"""
 	for device in network_watch.new_devices():
-		await stickers.send(context.bot, owner_id(), "grumpy", once_a_day=True)
+		await stickers.send(context.bot, owner_id(), "detective")
 		message = await context.bot.send_message(owner_id(), network_watch.message(device))
 		network_watch.sent(device, message.message_id)
 		notifications.add("bad", f"Unknown device on the network: {device['name']}")
@@ -637,7 +645,7 @@ async def diet_reminder(context: ContextTypes.DEFAULT_TYPE):
 	today = diet.now().date()
 	if not diet.active(today):
 		return
-	await stickers.send(context.bot, owner_id(), "hungry", once_a_day=True)
+	await stickers.send(context.bot, owner_id(), "chef")
 	await context.bot.send_message(os.getenv("TELEGRAM_OWNER_ID"), diet.message(key, today), reply_markup=diet.buttons(key, today))
 
 async def delete_diet_message(bot, message_id):
@@ -864,7 +872,7 @@ async def reminder_tick(context: ContextTypes.DEFAULT_TYPE):
 	for r in reminders.due_in_telegram():
 		keyboard = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Zrobione", callback_data=f"rm:done:{r['id']}")]
 			+ [InlineKeyboardButton(f"💤 {label}", callback_data=f"rm:{minutes}:{r['id']}") for minutes, label in SNOOZES]])
-		await stickers.send(context.bot, owner_id(), "wave")
+		await stickers.send(context.bot, owner_id(), "clock")
 		message = await context.bot.send_message(owner_id(), reminders.ring_text(r), reply_markup=keyboard)
 		if not reminders.mark_fired(r["id"], r["at"], message.message_id):  # answered on the Tab5 meanwhile
 			await close_reminder_message(context.bot, {**r, "message_id": message.message_id}, "✅ Zrobione na Tab5")
@@ -1019,11 +1027,14 @@ async def speak_up(context: ContextTypes.DEFAULT_TYPE):
 		logging.warning(f"Remark failed: {type(e).__name__}: {e}")
 
 async def other_senders(context: ContextTypes.DEFAULT_TYPE):
-	"""Every minute: Uptime Kuma's alerts, which it sends to Telegram by itself, for the Tab5's list"""
+	"""Every minute: Uptime Kuma's alerts, which it sends to Telegram by itself, for the Tab5's list; stickers for those,
+	Diun's and the backup's"""
 	try:
 		await asyncio.to_thread(outbox.kuma_alerts)
 	except Exception as e:
 		logging.warning(f"Uptime Kuma's alerts not read: {type(e).__name__}: {e}")
+	while outbox.outside:  # their sticker comes just after the message, not before
+		await stickers.send(context.bot, owner_id(), outbox.outside.popleft())
 
 async def tab5_nightly_update(context: ContextTypes.DEFAULT_TYPE):
 	"""03:30: install the latest GitHub release on the Tab5 if it is newer than what runs"""
@@ -1048,7 +1059,7 @@ async def help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 	if is_owner(update):
 		text += (
 			"\n\nTylko dla właściciela:\n"
-			"zwykła wiadomość albo ?pytanie – pogadaj ze mną\n"
+			"zwykła wiadomość albo ?pytanie – pogadaj ze mną, zapytaj o wydatki, paragony, pogodę, pianino, posiłki, przypomnienia albo stan domu\n"
 			"!komenda – polecenie na Raspberry Pi\n"
 			"/status – stan Raspberry Pi\n"
 			"/foto – zdjęcie z kamery Tab5 (przycisk 🐱 zapisze je do albumu)\n"

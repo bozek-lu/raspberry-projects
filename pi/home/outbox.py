@@ -13,6 +13,7 @@ server on :8100 answers only the Tab5's address (and this Pi). Values of the bot
   GET  /photo/<id>?w=&h=         the photo of a message as raw pixels: "<width> <height>\\n", then RGB565 (little endian)
   POST /sent                     {"text": ...} or Diun's webhook, only from this Pi and its containers
 """
+import collections
 import contextvars
 import fcntl
 import io
@@ -27,6 +28,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import stickers
 import tab5
 
 PORT = 8100
@@ -43,6 +45,9 @@ CONTAINERS = ipaddress.ip_network("172.16.0.0/12")
 
 # True while she answers something the owner sent or tapped: the Tab5 lists it, but does not pop it up
 answering = contextvars.ContextVar("answering", default=False)
+
+# Pictures for messages that Diun, Uptime Kuma and the backup sent past the bot: tele-bot.py sends the stickers
+outside = collections.deque(maxlen=5)
 
 _lock = threading.RLock()
 _poke = None
@@ -98,6 +103,7 @@ def _add(kind, text, photo=None, **more):
 	with _Log() as log:
 		log["last"] += 1
 		item = {"id": log["last"], "time": int(time.time()), "kind": kind, "text": _clean(text), **more}
+		item["art"] = item.get("art") or stickers.for_words(item["text"])
 		if photo:
 			try:
 				item["photo"] = _keep_photo(item["id"], photo)
@@ -139,12 +145,12 @@ def _to_owner(chat_id):
 	return str(chat_id) == os.getenv("TELEGRAM_OWNER_ID", "")
 
 
-def sent(endpoint, data, message):
-	"""After a successful send*: message is Telegram's answer"""
+def sent(data, message, art=None):
+	"""After a successful send*: message is Telegram's answer, art the picture of its sticker"""
 	if not isinstance(message, dict) or not _to_owner(message.get("chat", {}).get("id")):
 		return
 	photo = getattr(data.get("photo"), "input_file_content", None)
-	_add("reply" if answering.get() else "message", _text_of(message), photo, message_id=message["message_id"])
+	_add("reply" if answering.get() else "message", _text_of(message), photo, message_id=message["message_id"], art=art)
 
 
 def changed(endpoint, data, message):
@@ -165,7 +171,7 @@ def changed(endpoint, data, message):
 def page(before=None):
 	log = load()
 	items = [i for i in log["items"] if before is None or i["id"] < before]
-	shown = [{k: v for k, v in i.items() if k != "message_id"} for i in items[-PAGE:]]
+	shown = [{"art": stickers.for_words(i["text"]), **{k: v for k, v in i.items() if k != "message_id"}} for i in items[-PAGE:]]
 	return {"last": log["last"], "more": len(items) > PAGE, "items": shown[::-1]}
 
 
@@ -223,6 +229,7 @@ def kuma_alerts():
 				if not last or last[0] != 0:
 					continue
 			_add("message", f"{name}: {'znowu działa' if status else 'nie działa'}" + (f"\n{msg}" if msg else ""), source="Uptime Kuma")
+			outside.append("love" if status else "alarm")
 	finally:
 		db.close()
 
@@ -292,7 +299,8 @@ class _Handler(BaseHTTPRequestHandler):
 			return self._answer(400)
 		if self.path != "/sent" or not text:
 			return self._answer(400)
-		_add("message", text[:4096], **({"source": source} if source else {}))
+		item = _add("message", text[:4096], **({"source": source} if source else {}))
+		outside.append(item["art"])
 		self._answer(200, b"ok\n")
 
 	def log_message(self, *args):
