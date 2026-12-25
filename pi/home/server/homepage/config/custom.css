@@ -3,6 +3,11 @@ img[src*="/pandora/"] {
   image-rendering: pixelated;
 }
 
+/* Meals: no empty rows when no catering is planned */
+li[data-name="Meals"] .service-container > div > div:has(.font-bold:empty) {
+  display: none;
+}
+
 /* Dark blue gradient behind the cards */
 html, body, #page_wrapper {
   background: radial-gradient(circle at 15% 0%, #1e3a5f 0%, #0f172a 45%, #020617 100%) fixed !important;

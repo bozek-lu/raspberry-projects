@@ -118,6 +118,9 @@ if __name__ == "__main__":
 			for m in day["meals"]:
 				mark = " ✓" if m["status"] == "done" else ""
 				menu[keys.get(m["meal"], m["meal"].lower())] = f"{m['time']} {m['name']}{mark}"
+		else:
+			# The meal rows stay empty and custom.css hides them; the tile's title links to Dietly
+			menu["tile_day"] = "No catering planned"
 		with open(diet_path + ".tmp", "w") as f:
 			json.dump(menu, f, ensure_ascii=False)
 		os.replace(diet_path + ".tmp", diet_path)

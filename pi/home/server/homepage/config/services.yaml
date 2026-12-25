@@ -24,7 +24,8 @@
 
     - Meals:
         icon: /pandora/chef.png
-        description: Catering menu (Pandora reminders), refreshed every minute
+        href: https://dietly.pl/
+        description: Catering menu (Pandora reminders), opens Dietly
         widget:
           type: customapi
           url: http://localhost:3000/status/diet.json
