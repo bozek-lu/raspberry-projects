@@ -1,23 +1,29 @@
 import json
 import os
 import subprocess
+import sys
 
 import bot_stats
 
 # Claude Code in headless mode, signed in with the subscription token
 # (CLAUDE_CODE_OAUTH_TOKEN in .env). Runs in an empty folder so it has
-# nothing on the Pi to read, and gets no tools at all.
+# nothing on the Pi to read, and gets no tools at all; with home_data=True
+# only the read-only lookups in home_data.py.
 CLAUDE = os.path.expanduser("~/.local/bin/claude")
 WORKDIR = os.path.expanduser("~/.pandora-claude")
+HOME_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "home_data.py")
 
 
-def ask_claude(prompt, system=None):
+def ask_claude(prompt, system=None, home_data=False):
 	os.makedirs(WORKDIR, exist_ok=True)
-	cmd = [CLAUDE, "-p", prompt, "--tools", "", "--output-format", "json"]
+	cmd = [CLAUDE, "-p", prompt, "--tools", "", "--output-format", "json", "--strict-mcp-config"]
+	if home_data:
+		servers = {"home": {"command": sys.executable, "args": [HOME_DATA]}}
+		cmd += ["--mcp-config", json.dumps({"mcpServers": servers}), "--allowedTools", "mcp__home"]
 	if system:
 		cmd += ["--append-system-prompt", system]
 	try:
-		result = subprocess.run(cmd, cwd=WORKDIR, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=180)
+		result = subprocess.run(cmd, cwd=WORKDIR, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=180)
 	except Exception as e:
 		print(f"Claude error: {e}")
 		return None

@@ -20,6 +20,7 @@ firmware from [tab5](https://github.com/bozek-lu/tab5).
 | `pi/home/outbox.py` | Keeps everything Pandora sends to the owner and hands it to the Tab5 (`:8100`), see below |
 | `pi/home/chatter.py` | Pandora's own remarks on the Tab5, at most 5 a day, see below |
 | `pi/home/stickers.py`, `pi/home/pandora_art/` | Pixel-art stickers before the messages she starts herself; drawn by the tab5 repository's `scripts/pandora_art.py` |
+| `pi/home/home_data.py` | Read-only lookups for the owner's chat with Pandora: spending, documents, weather, piano, meals, reminders, home, see below |
 | `pi/home/recap.py` | Sunday 18:00 recap: spending, piano practice, home, reminders and expected bills (`/tydzien`) |
 | `pi/home/year_review.py` | Year in review, open from 1 December to 31 January: `year.json` for the Tab5, `/rok` and 31 December 18:00 in Telegram; money from `server/actual/bank-sync/year.mjs` |
 | `pi/home/vpn.py` | Browsing through home: is homepi ready as a Tailscale exit node (`/vpn`) |
@@ -140,6 +141,11 @@ flowchart LR
 - `/tab5` shows the Tab5's state and firmware; at 03:30 Pandora installs the newest GitHub release
   (`firmware-latest`) when it is newer than what runs (`POST /update`; the Tab5 downloads it itself), and
   `/tab5 update` does it now.
+- **Questions about home** (`home_data.py`): ask in plain words, like "ile wydałem na jedzenie w tym miesiącu?" or
+  "będzie jutro padać?". Claude Code starts the file as a local MCP server and gets only its lookups: no shell, files or web, and
+  nothing that writes. Sums are computed in Python. It works only in the owner's private chat; in a group she has no data.
+  What a lookup returns goes to Claude. Reminders meant only for the Tab5 are left out, she just says how many there are.
+  Test one without Claude: `~/.venvs/telebot/bin/python home_data.py spending '{"group_by": "category"}'`.
 - **Reminders** (`reminders.py`): `/remind za 20 minut wyjąć pranie`, `/remind jutro 9:00 ...`, or a plain
   "przypomnij mi za godzinę ...". With a time they ring in Telegram and on the Tab5; `/remind tab5 18:30 ...`, "tylko na tab5"
   or the button under Pandora's answer keeps one on the Tab5 only. With just a day they come in the morning message (Tab5 only: 7:30).

@@ -1,11 +1,14 @@
+import datetime
 import logging
 import os
 import getopt, sys
 import random
 import time
 from glob import glob
+from zoneinfo import ZoneInfo
 
 from telegram import *
+from telegram.error import TelegramError
 from telegram.ext.filters import MessageFilter
 from telegram.ext import (ApplicationBuilder, CommandHandler, ContextTypes, MessageHandler, filters)
 
@@ -64,13 +67,36 @@ async def handle_echo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 		me = pandora.owner_name() or "Człowiek"
 		if history:
 			prompt = "Wcześniej w rozmowie:\n" + "\n".join(history) + f"\n\nTeraz {me} pisze: {question}"
-		await context.bot.send_chat_action(update.effective_chat.id, "typing")
-		message = await asyncio.to_thread(ask_claude, prompt, pandora.system_prompt())
+		# Her answers can have amounts and receipts in them: only in the owner's own chat, never in a group
+		home_data = is_owner(update) and update.effective_chat.type == "private"
+		if home_data:
+			prompt = f"Teraz jest {now_text()}.\n{prompt}"
+		typing = asyncio.create_task(keep_typing(context, update.effective_chat.id))
+		try:
+			message = await asyncio.to_thread(ask_claude, prompt, pandora.system_prompt(home_data), home_data)
+		finally:
+			typing.cancel()
 		if message:
 			history += [f"{me}: {question}", f"Ty: {message}"]
 			del history[:-HISTORY_LENGTH]
 		message = (message or pandora.CLAUDE_DOWN)[:4000]
 		await update.message.reply_text(message, reply_to_message_id=update.message.message_id)
+
+
+async def keep_typing(context, chat_id):
+	# Telegram drops "typing..." after 5 seconds; looking things up takes longer
+	while True:
+		try:
+			await context.bot.send_chat_action(chat_id, "typing")
+		except TelegramError:
+			pass
+		await asyncio.sleep(4)
+
+
+def now_text():
+	now = datetime.datetime.now(ZoneInfo("Europe/Warsaw"))
+	days = ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
+	return f"{days[now.weekday()]}, {now.strftime('%Y-%m-%d %H:%M')}"
 
 
 async def sendingRandomPandoraPic(chat_id, context):
