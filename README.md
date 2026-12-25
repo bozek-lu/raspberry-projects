@@ -17,6 +17,9 @@ firmware from [tab5](https://github.com/bozek-lu/tab5).
 | `pi/home/server/paperless/` | Paperless-ngx for receipts and documents (tailnet only, `:8444`); one-time `setup.sh` |
 | `pi/home/network_watch.py` | Alert about a device the network scan (`network_devices.py`) sees for the first time; answer it with a name to save it |
 | `pi/home/reminders.py` | Reminders for a day (morning message) or a time (Telegram and the Tab5, or only the Tab5), see below |
+| `pi/home/outbox.py` | Keeps everything Pandora sends to the owner and hands it to the Tab5 (`:8100`), see below |
+| `pi/home/chatter.py` | Pandora's own remarks on the Tab5, at most 5 a day, see below |
+| `pi/home/stickers.py`, `pi/home/pandora_art/` | Pixel-art stickers before the messages she starts herself; drawn by the tab5 repository's `scripts/pandora_art.py` |
 | `pi/home/recap.py` | Sunday 18:00 recap: spending, piano practice, home, reminders and expected bills (`/tydzien`) |
 | `pi/home/year_review.py` | Year in review, open from 1 December to 31 January: `year.json` for the Tab5, `/rok` and 31 December 18:00 in Telegram; money from `server/actual/bank-sync/year.mjs` |
 | `pi/home/vpn.py` | Browsing through home: is homepi ready as a Tailscale exit node (`/vpn`) |
@@ -141,6 +144,13 @@ flowchart LR
   "przypomnij mi za godzinę ...". With a time they ring in Telegram and on the Tab5; `/remind tab5 18:30 ...`, "tylko na tab5"
   or the button under Pandora's answer keeps one on the Tab5 only. With just a day they come in the morning message (Tab5 only: 7:30).
   Done or Snooze in one place clears the other. `reminders.json` gives the Tab5 the coming ones ahead of time; `/reminders` lists and deletes.
+- **Pandora on the Tab5** (`outbox.py`, inside the bot, `:8100`): the last 1000 messages to the owner with their edits and
+  deletions, in `~/server/tab5/messages.json`, photos in `sent_photos/` (60 kept). Diun and the backup script report theirs to
+  `POST /sent`, Uptime Kuma's are read from its database. The answers contain the balance and receipts, so only the Tab5's
+  address and homepi itself get them, everyone else a 403. Values of tokens and passwords from `.env` are blanked.
+  Needs Pillow in the bot's venv (`~/.venvs/telebot/bin/pip install pillow`).
+- **Remarks** (`chatter.py`): between 8:30 and 21:30 she comments on rain, piano practice, the budget and the like, only on the
+  Tab5. At most 5 a day, 2 hours apart, worded by Claude. Never the balance. `python chatter.py` prints one as a test.
 - **Walkie-talkie** (`server/tab5/talk.py`, service `tab5-talk`, page `talk.html`, Homepage tile "Talk to the
   Tab5"): hold the button (or the space bar) in the browser and the Tab5 plays it; hold Talk on the Tab5 and
   the page plays it. One speaker at a time. The Tab5 opens its microphone only while a finger holds Talk on

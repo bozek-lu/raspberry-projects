@@ -20,6 +20,9 @@ KUMA_BACKUP_PUSH_URL=""
 telegram() {
 	curl -fsS -m 20 "https://api.telegram.org/bot${TELEGRAM_API_TOKEN}/sendMessage" \
 		--data-urlencode "chat_id=${TELEGRAM_OWNER_ID}" --data-urlencode "text=$1" >/dev/null || true
+	# The same in Pandora's list on the Tab5 (outbox.py)
+	python3 -c 'import json,sys; print(json.dumps({"text": sys.argv[1], "source": "Backup"}))' "$1" \
+		| curl -fsS -m 5 --data-binary @- http://127.0.0.1:8100/sent >/dev/null || true
 }
 write_status() {
 	printf '{"ok": %s, "time": "%s", "message": "%s"}\n' "$1" "$(date '+%d.%m %H:%M')" "$2" > "$STATUS.tmp"

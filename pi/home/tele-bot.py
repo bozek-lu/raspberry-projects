@@ -14,13 +14,16 @@ import pandora
 import review
 import receipts
 import banksync
+import chatter
 import piano
 import diet
 import notifications
+import outbox
 import tab5
 import network_watch
 import recap
 import reminders
+import stickers
 import vpn
 import year_review
 import tempfile
@@ -29,7 +32,7 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 from telegram import Update
 from telegram.error import TelegramError
-from telegram.ext import (ApplicationBuilder, CallbackQueryHandler, CommandHandler, ContextTypes, ExtBot, MessageHandler, filters)
+from telegram.ext import (Application, ApplicationBuilder, CallbackQueryHandler, CommandHandler, ContextTypes, ExtBot, MessageHandler, filters)
 
 load_dotenv()
 
@@ -45,17 +48,35 @@ TELEGRAM_API_TOKEN = os.getenv("TELEGRAM_API_TOKEN")
 
 
 class CountingBot(ExtBot):
-	# Every Bot API send* call goes through _post, so this counts all outgoing messages in one place
-	async def _post(self, endpoint, *args, **kwargs):
-		result = await super()._post(endpoint, *args, **kwargs)
-		if endpoint.startswith("send") and endpoint != "sendChatAction":
+	# Every Bot API call goes through _post, so this counts all outgoing messages in one place and keeps them for the
+	# Tab5 (outbox.py). Trouble there must not look like a failed message.
+	async def _post(self, endpoint, data=None, **kwargs):
+		result = await super()._post(endpoint, data, **kwargs)
+		# her stickers belong to the message that follows, which is counted and kept
+		is_send = endpoint.startswith("send") and endpoint not in ("sendChatAction", "sendSticker")
+		if is_send:
 			bot_stats.record_sent()
+		if is_send or endpoint in ("editMessageText", "editMessageCaption", "deleteMessage"):
+			try:
+				await asyncio.to_thread(outbox.sent if is_send else outbox.changed, endpoint, data or {}, result)
+			except Exception as e:
+				logging.warning(f"Not kept for the Tab5: {type(e).__name__}: {e}")
 		return result
+
+class PandoraApplication(Application):
+	# What she sends while handling a message or a tap is an answer; the rest she started herself (outbox.answering)
+	async def process_update(self, update):
+		token = outbox.answering.set(True)
+		try:
+			await super().process_update(update)
+		finally:
+			outbox.answering.reset(token)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 	if not is_allowed(update):
 		await request_access(update, context)
 		return
+	await stickers.send(context.bot, update.effective_chat.id, "wave")
 	await context.bot.send_message(chat_id=update.effective_chat.id, text="Mrrr? Tu Dorcia. Nie wołaj mnie, sama przyjdę, jak zechcę. Co tam?")
 
 async def access_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -80,6 +101,7 @@ async def access_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def send_morning(context: ContextTypes.DEFAULT_TYPE):
 	owner = os.getenv("TELEGRAM_OWNER_ID")
 	text = await asyncio.to_thread(morning.build_message)
+	await stickers.send(context.bot, owner, stickers.for_morning(text))
 	await context.bot.send_message(owner, text, disable_web_page_preview=True)
 	bot_stats.record_morning()
 	# Now and then a photo of herself, because she can
@@ -92,6 +114,7 @@ async def send_morning(context: ContextTypes.DEFAULT_TYPE):
 async def send_recap(context: ContextTypes.DEFAULT_TYPE):
 	"""Sundays at 18:00 and /tydzien"""
 	text = await asyncio.to_thread(recap.build_message)
+	await stickers.send(context.bot, owner_id(), "money")
 	await context.bot.send_message(owner_id(), text[:4096], disable_web_page_preview=True)
 
 async def recap_now(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -102,6 +125,7 @@ async def recap_now(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def send_year(context: ContextTypes.DEFAULT_TYPE):
 	text = await asyncio.to_thread(year_review.message)
+	await stickers.send(context.bot, owner_id(), "party")
 	await context.bot.send_message(owner_id(), text[:4096], disable_web_page_preview=True)
 
 async def year_end(context: ContextTypes.DEFAULT_TYPE):
@@ -127,6 +151,7 @@ async def vpn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def announce_strangers(context: ContextTypes.DEFAULT_TYPE):
 	"""Every minute: a device the network scan saw for the first time (Telegram + the Tab5's Alerts panel)"""
 	for device in network_watch.new_devices():
+		await stickers.send(context.bot, owner_id(), "grumpy", once_a_day=True)
 		message = await context.bot.send_message(owner_id(), network_watch.message(device))
 		network_watch.sent(device, message.message_id)
 		notifications.add("bad", f"Unknown device on the network: {device['name']}")
@@ -504,6 +529,7 @@ async def send_song(context: ContextTypes.DEFAULT_TYPE, chat_id, song, reply_to=
 	draft = "\n⚡ Szybka wersja: mogą być pomyłki, dokładną zrobisz na komputerze." if song.get("source") == "pi-fast" else ""
 	caption = (f"🎹 {piano.describe(song)}\n"
 		f"Prawa ręka na kanale 1, lewa na 2 (światła EZ-310). Tab5 znajdzie ją na liście piosenek.{draft}")
+	await stickers.send(context.bot, chat_id, "piano")
 	try:
 		with open(piano.song_path(song), "rb") as f:
 			await context.bot.send_document(chat_id, f, filename=song["file"], caption=caption,
@@ -611,6 +637,7 @@ async def diet_reminder(context: ContextTypes.DEFAULT_TYPE):
 	today = diet.now().date()
 	if not diet.active(today):
 		return
+	await stickers.send(context.bot, owner_id(), "hungry", once_a_day=True)
 	await context.bot.send_message(os.getenv("TELEGRAM_OWNER_ID"), diet.message(key, today), reply_markup=diet.buttons(key, today))
 
 async def delete_diet_message(bot, message_id):
@@ -837,6 +864,7 @@ async def reminder_tick(context: ContextTypes.DEFAULT_TYPE):
 	for r in reminders.due_in_telegram():
 		keyboard = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Zrobione", callback_data=f"rm:done:{r['id']}")]
 			+ [InlineKeyboardButton(f"💤 {label}", callback_data=f"rm:{minutes}:{r['id']}") for minutes, label in SNOOZES]])
+		await stickers.send(context.bot, owner_id(), "wave")
 		message = await context.bot.send_message(owner_id(), reminders.ring_text(r), reply_markup=keyboard)
 		if not reminders.mark_fired(r["id"], r["at"], message.message_id):  # answered on the Tab5 meanwhile
 			await close_reminder_message(context.bot, {**r, "message_id": message.message_id}, "✅ Zrobione na Tab5")
@@ -967,6 +995,7 @@ async def tab5_watch(context: ContextTypes.DEFAULT_TYPE):
 	for level, english, polish in alerts:
 		notifications.add(level, english)
 		if polish:
+			await stickers.send(context.bot, owner_id(), stickers.for_alert(level, polish))
 			await context.bot.send_message(owner_id(), polish)
 	# Ongoing Pi trouble, listed on the Tab5 while it lasts; Telegram only when it starts
 	try:
@@ -977,9 +1006,24 @@ async def tab5_watch(context: ContextTypes.DEFAULT_TYPE):
 		if s["power"] == "Undervoltage now":
 			conditions.append(("bad", "homepi: undervoltage (check the power supply)"))
 		for level, text in notifications.set_conditions(conditions):
+			await stickers.send(context.bot, owner_id(), stickers.for_alert(level, text))
 			await context.bot.send_message(owner_id(), f"⚠️ {text}")
 	except Exception as e:
 		logging.warning(f"Pi conditions failed: {e}")
+
+async def speak_up(context: ContextTypes.DEFAULT_TYPE):
+	"""Every 10 minutes: maybe a remark of her own on the Tab5 (chatter.py)"""
+	try:
+		await asyncio.to_thread(chatter.tick)
+	except Exception as e:
+		logging.warning(f"Remark failed: {type(e).__name__}: {e}")
+
+async def other_senders(context: ContextTypes.DEFAULT_TYPE):
+	"""Every minute: Uptime Kuma's alerts, which it sends to Telegram by itself, for the Tab5's list"""
+	try:
+		await asyncio.to_thread(outbox.kuma_alerts)
+	except Exception as e:
+		logging.warning(f"Uptime Kuma's alerts not read: {type(e).__name__}: {e}")
 
 async def tab5_nightly_update(context: ContextTypes.DEFAULT_TYPE):
 	"""03:30: install the latest GitHub release on the Tab5 if it is newer than what runs"""
@@ -1065,7 +1109,8 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 if __name__ == '__main__':
-	application = ApplicationBuilder().bot(CountingBot(TELEGRAM_API_TOKEN)).build()
+	application = ApplicationBuilder().application_class(PandoraApplication).bot(CountingBot(TELEGRAM_API_TOKEN)).build()
+	outbox.serve()
 
 	pandora_filter = PandoraFilter()
 
@@ -1119,6 +1164,8 @@ if __name__ == '__main__':
 	application.add_handler(CommandHandler('tab5', tab5_command))
 	application.add_handler(CallbackQueryHandler(tab5_button, pattern=r"^t5:"))
 	application.job_queue.run_repeating(tab5_watch, interval=60, first=20)
+	application.job_queue.run_repeating(speak_up, interval=600, first=120)
+	application.job_queue.run_repeating(other_senders, interval=60, first=40)
 	application.job_queue.run_daily(tab5_nightly_update, time=datetime.time(3, 30, tzinfo=ZoneInfo("Europe/Warsaw")))
 	application.add_handler(echo_handler)
 
