@@ -1,7 +1,7 @@
 """Lotto tickets bought on lotto.pl, read from the emails it sends after each order, and checked after each draw.
 
 The owner's mail forwards everything from lotto.pl to Pandora's own mailbox. mails.py gives each new one to take(), which
-saves the tickets in it. tele-bot.py calls tick() every 10 minutes: it checks the draws that are over and returns what
+saves the tickets in it. bot_mails.py calls tick() every 10 minutes: it checks the draws that are over and returns what
 Pandora should say. Only Lotto and Lotto Plus can be checked; an order for another game is reported once.
 
 State (pandora_lotto_tickets.json, only on the Pi):

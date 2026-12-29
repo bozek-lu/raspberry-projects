@@ -6,7 +6,7 @@ Once Telegram has it, "fired" is the "at" it was sent for and "message_id" that 
 
 The Tab5 gets the ones with a time ahead of time in reminders.json (next to status.json) and rings by its own clock,
 so a restart of either side loses nothing. poke() tells it to read the file now instead of within 30 seconds.
-Its Done and Snooze buttons come back as events (tab5.reminder_answers()). tele-bot.py runs all of this.
+Its Done and Snooze buttons come back as events (tab5.reminder_answers()). bot_reminders.py runs all of this.
 """
 import datetime
 import json

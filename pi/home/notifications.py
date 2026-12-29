@@ -1,6 +1,6 @@
 """Notifications worth showing on the Tab5 (its Alerts pill and panel) for 24 hours.
 
-Pandora's watcher (tele-bot.py, every minute) adds them; they also go to Telegram. The Tab5 reads
+Pandora's watcher (bot_tab5.py, every minute) adds them; they also go to Telegram. The Tab5 reads
 notifications.json next to status.json: {"updated", "items": [{"time", "when", "level", "text"}]},
 newest first. Levels: info, warn, bad. Ongoing Pi trouble (stopped containers, undervoltage) is listed
 as long as it lasts, marked "now".

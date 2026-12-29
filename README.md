@@ -12,6 +12,7 @@ firmware from [tab5](https://github.com/bozek-lu/tab5).
 | Path | What |
 | --- | --- |
 | `pi/home/` | Mirror of tracked files in `/home/lbx` on the Pi: Pandora Telegram bot, dashboard helpers, compose files, Homepage config, Home Assistant YAML |
+| `pi/home/tele-bot.py`, `pi/home/bot_*.py` | Pandora's Telegram side: `tele-bot.py` starts her and has the small commands, each `bot_*.py` has the messages and buttons of one feature and adds them in `register()`. The order of those calls matters, the first handler that fits gets the message |
 | `pi/home/backup/` | Nightly restic backup to Google Drive (see `restore.md`) |
 | `pi/home/server/diun/` | Telegram alerts when container images have updates |
 | `pi/home/server/paperless/` | Paperless-ngx for receipts and documents (tailnet only, `:8444`); one-time `setup.sh` |

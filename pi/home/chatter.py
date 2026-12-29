@@ -1,7 +1,7 @@
 """Pandora speaking up by herself on the Tab5 a few times a day: one sentence about something at home right now
 (the weather, piano practice, spending, reminders, homepi). Only the Tab5 shows it (outbox.say()), Telegram stays quiet.
 
-tele-bot.py calls tick() every 10 minutes. It speaks between FROM and UNTIL, at most MAX_A_DAY times with MIN_GAP
+bot_tab5.py calls tick() every 10 minutes. It speaks between FROM and UNTIL, at most MAX_A_DAY times with MIN_GAP
 between, at a random moment; two things do not wait for chance: rain about to start and piano practice just finished.
 Claude picks the topic and the words; without Claude she reads out one of the facts.
 

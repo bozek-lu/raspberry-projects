@@ -4,7 +4,7 @@ The owner's mail forwards chosen senders there. A Google Apps Script in that acc
 gives a whole one by its id to whoever has the key (LOTTO_MAIL_URL and LOTTO_MAIL_KEY in ~/.env, named after its first use).
 The script knows nothing about what the emails are for. A new kind of email needs a change only here.
 
-tele-bot.py calls tick() every 10 minutes. Each new email goes one of these ways:
+bot_mails.py calls tick() every 10 minutes. Each new email goes one of these ways:
   a sender in HANDLERS   to the code that knows its emails (lotto.pl: lotto_tickets.py), if it knows this one
   a sender with a rule   what the owner chose for that sender (RULES), for example nothing at all
   spam                   only who wrote and the subject, until the owner says to read it
@@ -359,7 +359,7 @@ def _remember_message(state, key, message_id):
 
 
 def shown(key, message_id):
-	"""That Telegram message is about this email: a reply to it says what to do (tele-bot.py)"""
+	"""That Telegram message is about this email: a reply to it says what to do (bot_mails.py)"""
 	_change(lambda state: _remember_message(state, key, message_id))
 
 

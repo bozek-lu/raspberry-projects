@@ -1,6 +1,6 @@
 """Tasks that Pandora leaves for a computer (Mac or PC), where Claude Code works on them.
 
-They start from an email (tele-bot.py, the 💻 button or a reply to it). Two kinds:
+They start from an email (bot_mails.py, the 💻 button or a reply to it). Two kinds:
   teach   change Pandora's code so that she handles such emails by herself; the computer makes a git branch, nothing is
           pushed or installed until someone has looked at it
   do      something once with this one email; the answer comes back as text
