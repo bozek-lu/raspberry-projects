@@ -21,6 +21,8 @@ pandora_diet*.json
 pandora_lotto*.json
 # What was in the owner's emails: only on the Pi
 pandora_mails*.json
+# Tasks for a computer, made from those emails: only on the Pi
+pandora_tasks*.json*
 
 # Data and noise
 __pycache__/

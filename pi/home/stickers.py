@@ -27,11 +27,12 @@ COMMANDS = {
 	"start": "wave", "help": "book", "whoami": "detective", "users": "lock", "foto": "camera", "remind": "clock", "reminders": "clock",
 	"review": "chart", "tydzien": "chart", "rok": "calendar", "lotto": "lotto", "vpn": "lock", "dashboard": "computer",
 	"status": "raspberry", "tab5": "tablet", "piano": "piano", "dieta": "chef", "posilki": "chef",
+	"maile": "box", "zadania": "computer",
 }
 # Taps on buttons, by the start of their data
 BUTTONS = {
 	"accept": "lock", "reject": "lock", "remove": "lock", "rv": "chart", "rc": "receipt", "rd": "receipt", "ph": "receipt",
-	"pn": "piano", "dt": "chef", "rm": "clock", "t5": "camera",
+	"pn": "piano", "dt": "chef", "rm": "clock", "t5": "camera", "em": "box", "tk": "computer",
 }
 # The first that fits
 WORDS = [(name, re.compile(pattern, re.IGNORECASE)) for name, pattern in (

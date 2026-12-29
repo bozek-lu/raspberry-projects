@@ -302,6 +302,17 @@ def parse(s, now=None, short=False):
 	return at if at is not None else day, text[:MAX_TEXT], where
 
 
+def parse_about(s, about, now=None):
+	"""An answer to something already said: "jutro 9:00" or "przypomnij w piątek" reminds of `about`, "przypomnij jutro oddać
+	buty" of its own text. None when it does not ask for a reminder."""
+	rest = _ASK.sub("", " ".join(s.split()), count=1)
+	at, day, left = _take_when(rest, now or datetime.datetime.now(TZ), short=True)
+	if (at or day) and not left.strip(" .,!"):
+		when, _, where = parse(f"{rest.rstrip(' .,!')} x", now, short=True)  # says no to a time that has passed
+		return when, about[:MAX_TEXT], where
+	return parse_message(s)
+
+
 # The start of a plain message that asks for a reminder
 _ASK = re.compile(r"^(?:pandor\w*|dor\w+)?[\s,]*przypomnij(?:\s+mi)?\b[\s,:]*", re.I)
 

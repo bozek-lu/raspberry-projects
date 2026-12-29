@@ -369,6 +369,12 @@ def for_chat():
 
 # ---------- the job ----------
 
+def knows(letter):
+	"""Is it an order or a payout? Anything else from lotto.pl is sorted like any other email (mails.py)."""
+	text = text_of(letter)
+	return bool(_field(text, "Numer kuponu") or _field(text, "Nazwa gry") or parse_win(text))
+
+
 def take(mail, now=None):
 	"""One email from lotto.pl, {"raw"}"""
 	state = load()

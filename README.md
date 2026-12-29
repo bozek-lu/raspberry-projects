@@ -28,6 +28,7 @@ firmware from [tab5](https://github.com/bozek-lu/tab5).
 | `pi/home/piano.py`, `pi/home/server/piano/` | Piano songs for the EZ-310 tutor ([piano-tutor](https://github.com/bozek-lu/piano-tutor)), see below; song server on `:8095` for the Tab5 |
 | `pi/home/server/piano/tutor/` | Piano tutor for the iPad: page, practice stats, song library (`:8096`, tailnet `:8445`), see below |
 | `tools/piano-convert.py` | Converts the Pi's piano queue on a Mac/PC (`--install`: in the background, automatically) |
+| `tools/pandora-tasks.py` | Lets Claude Code on a Mac/PC work on the tasks Pandora queued from her emails, see below |
 | `pi/sync-filter.txt` | What gets synced; secrets and data are excluded |
 | `pi/home/server/tab5/` | Tailnet pass-through to the [Tab5 dashboard](https://github.com/bozek-lu/tab5) (`:8097`, tailnet `:8446`), see below |
 | `claude-usage-push/` | Mac launchd job pushing Claude usage to the Pi |
@@ -149,8 +150,13 @@ flowchart LR
 - **Emails** (`mails.py`): Pandora has a mailbox of her own, and the owner's mail forwards chosen senders to it. A Google Apps
   Script there (`gmail/Code.gs`) lists the emails and hands them over by id. It does not know what they are for, so a new kind
   of email needs a change only in `mails.py`. Every 10 minutes she reads the new ones. Senders in `HANDLERS` have their own code
-  (lotto.pl); for the others Claude gets the text and says what it is. She sends a summary, offers a reminder when there is a last
-  day to act, and puts attached receipts and bills into Paperless and the budget. Adverts are skipped.
+  (lotto.pl); for the others Claude gets the text and says what it is. She sends a summary and puts attached receipts and bills into
+  Paperless and the budget. Every email gets buttons: a reminder, its PDFs to Paperless, the full text (without links), a task
+  for a computer, and a rule for the sender (skip, only a silent message, PDFs always to Paperless). When she has nothing ready
+  for an email she says so and asks. A reply to her message with a time ("jutro 9:00") is a reminder, any other reply is a task.
+  Spam is only mentioned, Claude reads it when the owner says so. `/maile`: the newest emails and the rules.
+- **Tasks for a Mac or PC** (`tasks.py`, `/zadania`): what she cannot do with an email waits in a queue for Claude Code on a
+  computer, see [Tasks for a computer](#tasks-for-a-computer).
 - **Lotto tickets** (`lotto_tickets.py`): lotto.pl emails every order, and `mails.py` passes those on. After each draw she sends the
   hits and the prize for every set, Lotto and Plus. `/lotto`, the Homepage tile, the Tab5 and questions in chat use the same
   tickets (`~/pandora_lotto_tickets.json`). Other games are not checked, she says so once per order.
@@ -175,6 +181,21 @@ flowchart LR
     `https://homepi.local:8448`. The second uses its own CA (`talk-cert.sh`, limited to `homepi.local`): install
     `https://homepi.<tailnet>.ts.net:8447/ca.crt` once on each device.
 - The Homepage Tab5 tile also shows the camera: Locked, Unlocked, or On while someone watches.
+
+## Tasks for a computer
+
+`tools/pandora-tasks.py` takes the tasks that Pandora queued from her emails. `install` once per computer starts it at login
+(`uninstall` undoes it), then the buttons in Telegram show that computer, 🟢 while it is awake. It needs Claude Code signed in
+(`claude auth login`), Python 3.10+, git with gitleaks, and `HOMEPI_SSH` in `.env.local`.
+
+- **🛠️ Teach**: Claude Code changes Pandora's code in a separate worktree of `origin/main`. The result is a local branch
+  `pandora/<id>` on that computer. Nothing is pushed or installed; review it (`git diff main...pandora/<id>`), merge, deploy.
+- **📝 Once**: Claude reads the email with its attachments and writes back, for example a draft of a reply. She sends nothing.
+- **🙋 By hand**: nobody takes it. `list`, `show ID` (saves the email to a folder) and `finish ID TEXT` are for that.
+
+A stranger wrote the email, so Claude Code runs with `--restricted`: no shell, no web, no MCP servers, files only in the worktree
+and the folder of that task. The script never runs the code it wrote, and warns when addresses or numbers from the email
+ended up in it. Emails are deleted from the computer after the task. Log: `~/.cache/pandora-tasks/worker.log`.
 
 ## Workflow
 
