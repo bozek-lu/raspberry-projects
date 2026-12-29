@@ -8,9 +8,11 @@ import re
 import time
 
 from telegram import Update
+from telegram.error import BadRequest, TelegramError
 from telegram.ext import ContextTypes, MessageHandler, filters
 
 import access
+import render_progress
 import render_wake
 from bot_common import download, owner_id
 from echo_handler import is_allowed
@@ -63,8 +65,7 @@ def film_chat(ordered_by):
 		return int(ordered_by)
 	return people[0] if people else owner_id()
 
-def render_notice(render, name, chat):
-	"""One short message to the owner when somebody else orders a render"""
+def render_header(render, name, chat):
 	who = access.name_of(chat).split(" (@")[0]
 	try:
 		with open(render.p("zlecenia", name + ".json"), encoding="utf-8") as f:
@@ -73,13 +74,18 @@ def render_notice(render, name, chat):
 		length = f" ({seconds // 60} min {seconds % 60} s filmu)" if seconds >= 60 else f" ({seconds} s filmu)"
 	except (OSError, ValueError, KeyError, TypeError):
 		length = ""
-	if render_wake.paused(render.dir):
-		when = "Poczeka, bo renderowanie jest wstrzymane. Wznowisz: /render_wznow"
-	elif time.time() - render.seen > render_wake.AWAKE:
-		when = "Komputer śpi albo jest wyłączony. Spróbuję go obudzić."
-	else:
-		when = "Twój komputer zaraz zacznie. Wstrzymasz: /render_pauza"
-	return f"🎬 {who} zleca render: {name}{length}\n{when}"
+	return f"🎬 {who} zleca render: {name}{length}"
+
+def announce_render(render, name, chat):
+	"""One message to the owner when somebody else orders a render; render_progress_tick keeps it up to date"""
+	now = time.time()
+	header = render_header(render, name, chat)
+	line, _ = render_progress.state(render.dir, name, {"since": now}, render.seen, now)
+	text = f"{header}\n{line}"
+	message = render._call("sendMessage", {"chat_id": owner_id(), "text": text})
+	old = render_progress.add(render.dir, name, message["message_id"], header, text, now)
+	if old:
+		render._call("editMessageText", {"chat_id": owner_id(), "message_id": old, "text": f"{header}\n🔁 Zastąpione nowszym zleceniem."})
 
 def start_renderer():
 	# Without the key or with the port taken she works as before, only without renders
@@ -98,7 +104,7 @@ def start_renderer():
 				name = super()._accept(data, chat)
 				if name and str(chat) != str(owner_id()):
 					try:
-						self.say(owner_id(), render_notice(self, name, chat))
+						announce_render(self, name, chat)
 					except Exception as e:
 						logging.warning(f"No notice about a new render: {type(e).__name__}")
 				return name
@@ -107,7 +113,11 @@ def start_renderer():
 				# Finished films and the note about them; the module itself retries when sending fails
 				if method == "sendDocument" or (method == "sendMessage" and str(fields.get("text", "")).startswith("Film ")):
 					fields = {**fields, "chat_id": film_chat(fields["chat_id"])}
-				return super()._call(method, fields, file)
+				result = super()._call(method, fields, file)
+				film = re.match(r"Film (\S+) gotowy", str(fields.get("text", ""))) if method == "sendMessage" else None
+				if film:
+					render_progress.film_sent(self.dir, film[1])
+				return result
 
 		renderer = BotOnlyRender(os.getenv("TELEGRAM_API_TOKEN"), allowed=render_senders())
 	except Exception as e:
@@ -134,9 +144,23 @@ async def wake_render_pc(context: ContextTypes.DEFAULT_TYPE):
 	if renderer:
 		await asyncio.to_thread(render_wake.tick, renderer.dir, renderer.seen, os.getenv("RENDER_PC_MAC"))
 
+async def render_progress_tick(context: ContextTypes.DEFAULT_TYPE):
+	if not renderer:
+		return
+	for name, message_id, text, final in await asyncio.to_thread(render_progress.due, renderer.dir, renderer.seen):
+		try:
+			await context.bot.edit_message_text(text, chat_id=owner_id(), message_id=message_id)
+		except BadRequest as e:
+			# The owner deleted the message: stop following it
+			final = final or "not modified" not in str(e).lower()
+		except TelegramError:
+			continue  # next time
+		await asyncio.to_thread(render_progress.shown, renderer.dir, name, message_id, text, final)
+
 
 def register(application):
 	# Before the handlers for commands and files, so a .job goes to the renderer
 	start_renderer()
 	application.add_handler(MessageHandler(RenderMessage(), render_message))
 	application.job_queue.run_repeating(wake_render_pc, interval=60, first=60)
+	application.job_queue.run_repeating(render_progress_tick, interval=15, first=20)

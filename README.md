@@ -160,9 +160,10 @@ flowchart LR
   computer, see [Tasks for a computer](#tasks-for-a-computer).
 - **Files from other people**: documents and photos from the people in `TELEGRAM_FILE_SENDERS` (Telegram IDs, they also need access)
   land in `~/telegram-files/<id>/`, and the owner gets a message. She never opens, unpacks or runs them.
-- **Renders on a PC with an RTX card** (`render_modul.py`, `render_wake.py`): the owner and the people in
+- **Renders on a PC with an RTX card** (`render_modul.py`, `render_wake.py`, `render_progress.py`): the owner and the people in
   `TELEGRAM_RENDER_SENDERS` send a signed `.job`, a worker on the PC fetches it from port `:8765`, renders it in Blender, and she
-  sends the film to the first of those people. A sleeping PC gets a Wake-on-LAN packet (`RENDER_PC_MAC`). `/render` lists the
+  sends the film to the first of those people. A sleeping PC gets a Wake-on-LAN packet (`RENDER_PC_MAC`). When somebody else orders
+  a render, the owner gets one message that is edited every 15 seconds: progress, pause, PC asleep, failed, done. `/render` lists the
   commands. A job is a Python script that runs under the PC user's account, so only people you trust belong on that list. The
   keys (`siec_klucz.txt`, `klucz.txt`) stay out of git.
 - **Lotto tickets** (`lotto_tickets.py`): lotto.pl emails every order, and `mails.py` passes those on. After each draw she sends the
