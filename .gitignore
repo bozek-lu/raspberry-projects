@@ -23,6 +23,12 @@ pandora_lotto*.json
 pandora_mails*.json
 # Tasks for a computer, made from those emails: only on the Pi
 pandora_tasks*.json*
+# Files other people sent to the bot: only on the Pi
+telegram-files/
+# Keys and jobs of the render module: only on the Pi and the render PC
+siec_klucz.txt
+klucz.txt
+render_dane/
 
 # Data and noise
 __pycache__/

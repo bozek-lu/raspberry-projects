@@ -157,6 +157,13 @@ flowchart LR
   Spam is only mentioned, Claude reads it when the owner says so. `/maile`: the newest emails and the rules.
 - **Tasks for a Mac or PC** (`tasks.py`, `/zadania`): what she cannot do with an email waits in a queue for Claude Code on a
   computer, see [Tasks for a computer](#tasks-for-a-computer).
+- **Files from other people**: documents and photos from the people in `TELEGRAM_FILE_SENDERS` (Telegram IDs, they also need access)
+  land in `~/telegram-files/<id>/`, and the owner gets a message. She never opens, unpacks or runs them.
+- **Renders on a PC with an RTX card** (`render_modul.py`, `render_wake.py`): the owner and the people in
+  `TELEGRAM_RENDER_SENDERS` send a signed `.job`, a worker on the PC fetches it from port `:8765`, renders it in Blender, and she
+  sends the film to the first of those people. A sleeping PC gets a Wake-on-LAN packet (`RENDER_PC_MAC`). `/render` lists the
+  commands. A job is a Python script that runs under the PC user's account, so only people you trust belong on that list. The
+  keys (`siec_klucz.txt`, `klucz.txt`) stay out of git.
 - **Lotto tickets** (`lotto_tickets.py`): lotto.pl emails every order, and `mails.py` passes those on. After each draw she sends the
   hits and the prize for every set, Lotto and Plus. `/lotto`, the Homepage tile, the Tab5 and questions in chat use the same
   tickets (`~/pandora_lotto_tickets.json`). Other games are not checked, she says so once per order.
