@@ -21,6 +21,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import socket
 import sqlite3
 import threading
@@ -48,6 +49,9 @@ answering = contextvars.ContextVar("answering", default=False)
 
 # Pictures for messages that Diun, Uptime Kuma and the backup sent past the bot: tele-bot.py sends the stickers
 outside = collections.deque(maxlen=5)
+
+# ⏸ ⏳ ▓ and the like: the Tab5's fonts have none of them, and it drops only emoji by itself
+NOT_ON_TAB5 = re.compile("[\u2300-\u23ff\u2500-\u25ff]+\ufe0f? ?")
 
 _lock = threading.RLock()
 _poke = None
@@ -171,7 +175,8 @@ def changed(endpoint, data, message):
 def page(before=None):
 	log = load()
 	items = [i for i in log["items"] if before is None or i["id"] < before]
-	shown = [{"art": stickers.for_words(i["text"]), **{k: v for k, v in i.items() if k != "message_id"}} for i in items[-PAGE:]]
+	shown = [{"art": stickers.for_words(i["text"]), **{k: v for k, v in i.items() if k != "message_id"},
+		"text": NOT_ON_TAB5.sub("", i["text"])} for i in items[-PAGE:]]
 	return {"last": log["last"], "more": len(items) > PAGE, "items": shown[::-1]}
 
 

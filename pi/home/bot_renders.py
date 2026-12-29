@@ -6,12 +6,14 @@ import logging
 import os
 import re
 import time
+import types
 
 from telegram import Update
 from telegram.error import BadRequest, TelegramError
 from telegram.ext import ContextTypes, MessageHandler, filters
 
 import access
+import outbox
 import render_progress
 import render_wake
 from bot_common import download, owner_id
@@ -82,10 +84,24 @@ def announce_render(render, name, chat):
 	header = render_header(render, name, chat)
 	line, _ = render_progress.state(render.dir, name, {"since": now}, render.seen, now)
 	text = f"{header}\n{line}"
-	message = render._call("sendMessage", {"chat_id": owner_id(), "text": text})
-	old = render_progress.add(render.dir, name, message["message_id"], header, text, now)
+	# Through Pandora's own bot, not the module, so the Tab5 and the sticker follow like for her other messages
+	bot, loop = render.pandora
+	wait = lambda call: asyncio.run_coroutine_threadsafe(call, loop).result(timeout=90)
+	message = wait(bot.send_message(owner_id(), text))
+	old = render_progress.add(render.dir, name, message.message_id, header, text, now)
 	if old:
-		render._call("editMessageText", {"chat_id": owner_id(), "message_id": old, "text": f"{header}\n🔁 Zastąpione nowszym zleceniem."})
+		wait(bot.edit_message_text(f"{header}\n🔁 Zastąpione nowszym zleceniem.", chat_id=owner_id(), message_id=old))
+
+def keep_for_tab5(fields, file, message):
+	"""The module answers the owner's /render commands past Pandora's bot: the Tab5 lists these answers too"""
+	photo = types.SimpleNamespace(input_file_content=file[2]) if file and file[0] == "photo" else None
+	token = outbox.answering.set(True)
+	try:
+		outbox.sent({**fields, "photo": photo}, message)
+	except Exception as e:
+		logging.warning(f"Not kept for the Tab5: {type(e).__name__}: {e}")
+	finally:
+		outbox.answering.reset(token)
 
 def start_renderer():
 	# Without the key or with the port taken she works as before, only without renders
@@ -114,6 +130,8 @@ def start_renderer():
 				if method == "sendDocument" or (method == "sendMessage" and str(fields.get("text", "")).startswith("Film ")):
 					fields = {**fields, "chat_id": film_chat(fields["chat_id"])}
 				result = super()._call(method, fields, file)
+				if method.startswith("send"):
+					keep_for_tab5(fields, file, result)
 				film = re.match(r"Film (\S+) gotowy", str(fields.get("text", ""))) if method == "sendMessage" else None
 				if film:
 					render_progress.film_sent(self.dir, film[1])
@@ -138,6 +156,7 @@ async def render_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 		return
 	if (update.message.text or "").lower().startswith("/render_wznow"):
 		render_wake.resumed(renderer.dir)
+	renderer.pandora = (context.bot, asyncio.get_running_loop())
 	renderer.handle(update.to_dict())
 
 async def wake_render_pc(context: ContextTypes.DEFAULT_TYPE):

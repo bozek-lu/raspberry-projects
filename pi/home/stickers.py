@@ -39,6 +39,7 @@ WORDS = [(name, re.compile(pattern, re.IGNORECASE)) for name, pattern in (
 	("alarm", r"⚠|nie działa|ktoś patrzy|nie odpowiada|awari|błąd kopii"),
 	("detective", r"nieznane urządzenie|obwąchał"),
 	("grumpy", r"❌|nie mogę|nie umiem"),
+	("computer", r"zleca render"),
 	("love", r"znowu działa|kocha|dziękuj"),
 	("code", r"zaktualizowan|aktualizacj|kontener|\bkod\b|programow"),
 	("snow", r"śnieg|śnież"),
