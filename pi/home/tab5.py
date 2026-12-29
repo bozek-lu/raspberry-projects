@@ -12,6 +12,7 @@
 import datetime
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -63,6 +64,37 @@ def _save_state(state):
 	os.replace(STATE + ".tmp", STATE)
 
 
+# The Tab5 answers in English; Pandora passes it on in Polish
+_POLISH = [(re.compile(pattern), polish) for pattern, polish in (
+	(r"^already updating$", "Aktualizacja już trwa."),
+	(r"^an update was tried less than 5 minutes ago$", "Próba była niecałe 5 minut temu, poczekaj chwilę."),
+	(r"^updating from .*", "Instaluję najnowszą wersję z GitHuba."),
+	(r"^no memory$", "Tab5 nie ma teraz wolnej pamięci."),
+	(r"^Battery low: ", "słaba bateria: "),
+	(r"\babout (\d+) min left", r"zostało ok. \1 min"),
+	(r"^Firmware (\S+) \(was (\S+)\)$", r"wersja \1 (wcześniej \2)"),
+	(r"^Update failed: ", ""),
+	(r"^Went back to (\S+): ", r"wrócił do wersji \1: "),
+	(r"^The screen froze, restarting$", "ekran się zawiesił"),
+	(r"^Started \((.*)\), firmware (\S+)$", r"\1, wersja \2"),
+	(r"\bcrash\b", "błąd programu"),
+	(r"\bpower (dip|glitch)\b", "spadek napięcia"),
+	(r" after (.+?) up\b", r" po \1 pracy"),
+	(r"^Charging (\d+%)", r"\1, ładuje się"),
+	(r"\balmost full\b", "prawie pełna"),
+	(r"\bfull in ", "pełna za "),
+	(r"(\d+%) in ", r"\1 za "),
+	(r"\bon power\b", "podłączony do prądu"),
+	(r"^No battery$", "brak"),
+)]
+
+
+def in_polish(text):
+	for pattern, polish in _POLISH:
+		text = pattern.sub(polish, text)
+	return text
+
+
 def _alert_for(event):
 	"""(level, English text for the Tab5, Polish text for Telegram), or None when not worth one."""
 	kind, text = event.get("type", ""), event.get("text", "")
@@ -76,15 +108,15 @@ def _alert_for(event):
 	if kind == "camera_locked":
 		return ("info", "Camera locked on the Tab5", None)
 	if kind == "battery_low":
-		return ("warn", text, f"🔋 Tab5: {text.replace('Battery low', 'słaba bateria').replace('about', 'ok.').replace('min left', 'min')}")
+		return ("warn", text, f"🔋 Tab5: {in_polish(text)}")
 	if kind == "talk_call":
 		return ("info", "Someone called from the Tab5", "📣 Ktoś woła z Tab5. Otwórz „Talk to the Tab5” na homepi, żeby odpowiedzieć.")
 	if kind == "crash":
-		return ("warn", "Tab5 restarted after a crash", f"💥 Tab5 wstał po awarii ({text}).")
+		return ("warn", "Tab5 restarted after a crash", f"💥 Tab5 wstał po awarii ({in_polish(text)}).")
 	if kind == "updated":
-		return ("info", text, f"✅ Tab5 zaktualizowany: {text}")
+		return ("info", text, f"✅ Tab5 zaktualizowany: {in_polish(text)}")
 	if kind == "update_failed":
-		return ("warn", text, f"⚠️ Tab5: aktualizacja nie wyszła ({text}).")
+		return ("warn", text, f"⚠️ Tab5: aktualizacja nie wyszła ({in_polish(text)}).")
 	return None
 
 
@@ -240,10 +272,10 @@ def update_check():
 
 
 def update():
-	"""Ask the Tab5 to install the release. Returns its answer."""
+	"""Ask the Tab5 to install the release. Returns its answer, in Polish."""
 	req = urllib.request.Request(TAB5 + "/update", method="POST", data=b"")
 	try:
 		with urllib.request.urlopen(req, timeout=15) as r:
-			return r.read().decode().strip()
+			return in_polish(r.read().decode().strip())
 	except urllib.error.HTTPError as e:
-		return e.read().decode().strip() or f"HTTP {e.code}"
+		return in_polish(e.read().decode().strip()) or f"HTTP {e.code}"

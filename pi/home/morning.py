@@ -73,7 +73,7 @@ def backup_line():
 	except (OSError, ValueError):
 		return "⚠️ Backup: brak informacji o ostatnim backupie"
 	if not status.get("ok"):
-		return f"⚠️ Backup nie wyszedł ({status.get('time')}): {status.get('message')}"
+		return f"⚠️ Backup nie wyszedł ({status.get('time')}): {str(status.get('message')).replace('failed at line', 'linia')}"
 	if age > 30 * 3600:
 		return f"⚠️ Backup: ostatni udany {status.get('time')}, ponad dobę temu"
 	return f"💾 Backup: ok {status.get('time')} ({status.get('message')})"
@@ -88,14 +88,14 @@ def build_message():
 	idea = tip()
 	if idea:
 		lines += ["", f"💡 {idea}"]
-	s = pi_status.status()
+	s = pi_status.in_polish(pi_status.status())
 	pi = f"🍓 Mój ciepły kamyk (Pi): {s['temp']}, zasilanie {s['power']}, kontenery {s['containers']}"
 	if s["stopped"]:
 		pi += f" (zatrzymane: {', '.join(s['stopped'])})"
 	calls, tokens, cost = bot_stats.claude_usage(today - datetime.timedelta(days=1))
 	tokens = f"{tokens:,}".replace(",", " ")
 	usage = f"🤖 Claude wczoraj: {calls} zapytań, {tokens} tokenów (≈${cost:.2f} w cenach API)"
-	limits = claude_limits.summary()
+	limits = claude_limits.summary(claude_limits.POLISH_DAYS)
 	if limits["claude_week_left"] != "-":
 		usage += (
 			f"\n📊 Limit tygodniowy: zostało {limits['claude_week_left']} (reset {limits['claude_week_reset']}), "

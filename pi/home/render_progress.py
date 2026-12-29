@@ -1,7 +1,7 @@
 """The owner's message about a render ordered by somebody else: one message per job, edited as the render goes on.
 
 bot_renders.py sends it when the job arrives and every 15 seconds edits the ones that due() returns. Open messages are kept in
-render_dane/powiadomienia.json, so they go on after a restart."""
+render_dane/notices.json, so they go on after a restart."""
 import datetime
 import json
 import os
@@ -17,7 +17,7 @@ _lock = threading.Lock()
 
 
 def _path(folder):
-	return os.path.join(folder, "powiadomienia.json")
+	return os.path.join(folder, "notices.json")
 
 
 def _load(folder):

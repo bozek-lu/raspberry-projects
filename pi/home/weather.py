@@ -19,6 +19,13 @@ SKY = {
 	61: "deszcz 🌧", 63: "deszcz 🌧", 65: "ulewa 🌧", 71: "śnieg 🌨", 73: "śnieg 🌨", 75: "śnieżyca ❄️",
 	80: "przelotny deszcz 🌦", 81: "przelotny deszcz 🌦", 82: "ulewa 🌧", 95: "burza ⛈",
 }
+# For the Homepage and the Tab5, whose ui.c knows these words (SKIES)
+SKY_ENGLISH = {
+	0: "clear ☀️", 1: "mostly clear 🌤", 2: "partly cloudy ⛅", 3: "cloudy ☁️",
+	45: "fog 🌫", 48: "fog 🌫", 51: "drizzle 🌦", 53: "drizzle 🌦", 55: "drizzle 🌦",
+	61: "rain 🌧", 63: "rain 🌧", 65: "downpour 🌧", 71: "snow 🌨", 73: "snow 🌨", 75: "snowstorm ❄️",
+	80: "showers 🌦", 81: "showers 🌦", 82: "downpour 🌧", 95: "thunderstorm ⛈",
+}
 
 
 def fetch():
@@ -71,6 +78,7 @@ def today():
 	temps = dict(zip((t[11:13] for t in data["hourly"]["time"]), data["hourly"]["temperature_2m"]))
 	return {
 		"sky": SKY.get(d["weather_code"], "zmiennie"),
+		"sky_english": SKY_ENGLISH.get(d["weather_code"], "changeable"),
 		"min": round(d["temperature_2m_min"]),
 		"max": round(d["temperature_2m_max"]),
 		"morning": round(temps.get("08", d["temperature_2m_min"])),
@@ -106,11 +114,12 @@ def message():
 
 
 def dashboard():
+	"""Fields of status.json, in English: the Homepage and the Tab5 show them"""
 	w = today()
 	if not w:
-		return {"weather_sky": "brak danych"}
+		return {"weather_sky": "no data"}
 	return {
-		"weather_sky": w["sky"],
+		"weather_sky": w["sky_english"],
 		"weather_temp": f"{w['min']}–{w['max']} °C (14:00: {w['afternoon']}°)",
 		"weather_rain": f"{w['rain_chance']}%, {w['rain_mm']:.1f} mm",
 		"weather_rain_hours": w["rain_hours"] or "–",

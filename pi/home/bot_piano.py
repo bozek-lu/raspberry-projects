@@ -98,7 +98,7 @@ async def piano_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 	await query.answer()
 	entry = next((e for e in piano.queue() if e["id"] == qid), None)
 	if not entry:
-		await query.edit_message_text("Tego już nie ma w kolejce (pewnie gotowe albo usunięte). /piano pokaże piosenki.")
+		await query.edit_message_text("Tego już nie ma w kolejce (pewnie gotowe albo usunięte). /pianino pokaże piosenki.")
 		return
 	if action == "del":
 		await asyncio.to_thread(piano.drop, qid)
@@ -128,7 +128,7 @@ async def convert_and_send(context: ContextTypes.DEFAULT_TYPE, chat_id, reply_to
 			logging.error(f"Piano conversion failed: {e}")
 			result = {"ok": False, "error": str(e)}
 	if not result.get("ok"):
-		await context.bot.send_message(chat_id, f"❌ Nie wyszło: {result.get('error')}\nPlik zostaje w kolejce (/piano kolejka).",
+		await context.bot.send_message(chat_id, f"❌ Nie wyszło: {result.get('error')}\nPlik zostaje w kolejce (/pianino kolejka).",
 			reply_to_message_id=reply_to)
 		return
 	context.bot_data.setdefault("piano_seen", set()).add(song_key(result))
@@ -187,13 +187,13 @@ async def piano_songs(update: Update, context: ContextTypes.DEFAULT_TYPE):
 		return
 	lines = [f"• {piano.describe(s)}" for s in songs[-15:]]
 	queued = len(piano.queue())
-	tail = f"\n\nW kolejce: {queued} (/piano kolejka)" if queued else ""
+	tail = f"\n\nW kolejce: {queued} (/pianino kolejka)" if queued else ""
 	await update.message.reply_text("🎹 Piosenki dla keyboardu:\n" + "\n".join(lines) + tail + f"\n\n{piano.SONGS_URL}/songs.json",
 		disable_web_page_preview=True)
 
 
 def register(application):
-	application.add_handler(CommandHandler('piano', piano_songs))
+	application.add_handler(CommandHandler(['pianino', 'piano'], piano_songs))
 	# Owner's YouTube links go to the piano transcriber instead of the chat
 	owner_filter = filters.User(user_id=owner_id())
 	application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & owner_filter & filters.Regex(piano.YOUTUBE_RE), youtube_link))

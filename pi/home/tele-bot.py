@@ -98,7 +98,7 @@ async def access_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
 	if action == "accept":
 		access.set_state(user_id, name, "allowed")
 		await query.edit_message_text(f"✅ {name} ma dostęp.")
-		await context.bot.send_message(user_id, "Mój człowiek mówi, że jesteś w porządku. Napisz /help, pokażę ci, co umiem (jak będę miała ochotę).")
+		await context.bot.send_message(user_id, "Mój człowiek mówi, że jesteś w porządku. Napisz /pomoc, pokażę ci, co umiem (jak będę miała ochotę).")
 	elif action == "reject":
 		access.set_state(user_id, name, "rejected")
 		await query.edit_message_text(f"❌ Odrzucono: {name}")
@@ -350,7 +350,7 @@ async def help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 		"Mrrr. Oto, co umiem (kiedy mi się chce):\n\n"
 		"roll – rzut kostką\n"
 		"pandorka – losowe zdjęcie Pandory\n"
-		"/whoami – twoje ID"
+		"/moje_id – twoje ID"
 	)
 	if is_owner(update):
 		text += (
@@ -359,19 +359,19 @@ async def help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 			"!komenda – polecenie na Raspberry Pi\n"
 			"/status – stan Raspberry Pi\n"
 			"/foto – zdjęcie z kamery Tab5 (przycisk 🐱 zapisze je do albumu)\n"
-			"/tab5 – stan Tab5 i firmware, /tab5 update – zainstaluj najnowszą wersję (sama robię to w nocy)\n"
-			"/dashboard – linki do panelu\n"
-			"/users – kto ma dostęp do Pandory\n"
-			"/remind za 20 minut tekst – przypomnienie tutaj i na Tab5 (też 18:30, jutro 9:00; sam dzień = rano)\n"
-			"/remind tab5 18:30 tekst – tylko na ekranie Tab5\n"
+			"/tab5 – stan Tab5 i jego wersja, /tab5 aktualizuj – zainstaluj najnowszą wersję (sama robię to w nocy)\n"
+			"/panel – linki do panelu\n"
+			"/osoby – kto ma dostęp do Pandory\n"
+			"/przypomnij za 20 minut tekst – przypomnienie tutaj i na Tab5 (też 18:30, jutro 9:00; sam dzień = rano)\n"
+			"/przypomnij tab5 18:30 tekst – tylko na ekranie Tab5\n"
 			"„przypomnij mi za godzinę…” – to samo zwykłą wiadomością\n"
-			"/reminders – lista przypomnień i usuwanie\n"
-			"/morning – poranna wiadomość teraz\n"
+			"/przypomnienia – lista przypomnień i usuwanie\n"
+			"/poranek – poranna wiadomość teraz\n"
 			"/tydzien – podsumowanie tygodnia teraz (sama wysyłam je w niedzielę o 18:00)\n"
 			"/rok – podsumowanie roku (od 1 grudnia do końca stycznia, samo przychodzi 31 grudnia)\n"
 			"/vpn – internet przez dom, gdy jesteś w obcym Wi-Fi\n"
 			"odpowiedź na „Obcy w sieci” – nazwa dla tego urządzenia\n"
-			"/review – sprawdź kategorie ostatnich wydatków\n"
+			"/kategorie – sprawdź kategorie ostatnich wydatków\n"
 			"/dieta – godziny przypomnień o cateringu (dostawa i posiłki, z drzemką 30 min)\n"
 			"/posilki – dzisiejsze posiłki z cateringu i co już zjedzone\n"
 			"zdjęcie – zapytam: 🧾 paragon czy 🐱 do albumu (podpis „kot” = od razu do albumu, inny podpis = paragon z tym tytułem)\n"
@@ -383,7 +383,7 @@ async def help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 			"/lotto – ostatnie losowanie i twoje kupony z lotto.pl (czytam je z e-maili i sama piszę po losowaniu); dodaj 1 2 3 4 5 6 – liczby z papierowego kuponu, usuń – zapomnij je\n"
 			"link do YouTube albo plik audio – pobiorę do kolejki i spiszę nuty (MIDI) dla keyboardu: szybko, dokładnie albo na komputerze\n"
 			"plik MIDI – od razu do piosenek dla keyboardu\n"
-			"/piano – lista piosenek, /piano kolejka – co czeka na spisanie nut, /piano komputer – jak spisać nuty na komputerze"
+			"/pianino – lista piosenek, /pianino kolejka – co czeka na spisanie nut, /pianino komputer – jak spisać nuty na komputerze"
 		)
 	await update.message.reply_text(text)
 
@@ -398,12 +398,12 @@ async def status(update: Update, context: ContextTypes.DEFAULT_TYPE):
 	if not is_owner(update):
 		await update.message.reply_text(pandora.NO_ACCESS)
 		return
-	s = pi_status.status()
+	s = pi_status.in_polish(pi_status.status())
 	text = (
 		f"🍓 Mój ciepły kamyk:\n"
 		f"Temperatura: {s['temp']}\n"
 		f"Zasilanie: {s['power']}\n"
-		f"Uptime: {s['uptime']}\n"
+		f"Działa od: {s['uptime']}\n"
 		f"Wolne miejsce: {s['disk_free']}\n"
 		f"Kontenery: {s['containers']}"
 	)
@@ -432,11 +432,11 @@ if __name__ == '__main__':
 	application.add_handler(start_handler)
 	# The first handler that fits a message gets it, so the order matters: renders before files, chat (echo) last
 	bot_renders.register(application)
-	application.add_handler(CommandHandler('whoami', whoami))
-	application.add_handler(CommandHandler('help', help))
-	application.add_handler(CommandHandler('users', users))
-	application.add_handler(CommandHandler('morning', morning_now))
-	application.add_handler(CommandHandler('review', review_now))
+	application.add_handler(CommandHandler(['moje_id', 'whoami'], whoami))
+	application.add_handler(CommandHandler(['pomoc', 'help'], help))
+	application.add_handler(CommandHandler(['osoby', 'users'], users))
+	application.add_handler(CommandHandler(['poranek', 'morning'], morning_now))
+	application.add_handler(CommandHandler(['kategorie', 'review'], review_now))
 	application.add_handler(CommandHandler('lotto', lotto_command))
 	application.add_handler(CallbackQueryHandler(review_button, pattern=r"^rv:"))
 	bot_receipts.register(application)
@@ -447,7 +447,7 @@ if __name__ == '__main__':
 	application.add_handler(CommandHandler('rok', year_now))
 	application.add_handler(CommandHandler('vpn', vpn_command))
 	application.add_handler(CallbackQueryHandler(access_decision, pattern=r"^(accept|reject|remove):\d+$"))
-	application.add_handler(CommandHandler('dashboard', dashboard))
+	application.add_handler(CommandHandler(['panel', 'dashboard'], dashboard))
 	application.add_handler(CommandHandler('status', status))
 	owner_filter = filters.User(user_id=int(os.getenv("TELEGRAM_OWNER_ID")))
 	application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & owner_filter & StrangerAnswer(), name_stranger))

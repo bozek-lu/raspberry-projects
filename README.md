@@ -45,7 +45,7 @@ firmware from [tab5](https://github.com/bozek-lu/tab5).
 - **MIDI file** -> straight into the songs.
 - Songs get the right hand on channel 1 and the left on channel 2 (EZ-310 light channels), notes folded
   into the keyboard's 61 keys. Pandora sends each finished song; the Tab5 reads `http://homepi.local:8095/songs.json`.
-- `/piano` lists songs, `/piano kolejka` the queue (with convert / delete buttons).
+- `/pianino` lists songs, `/pianino kolejka` the queue (with convert / delete buttons).
 
 ### Converting on a Mac/PC
 
@@ -169,10 +169,10 @@ flowchart LR
 - **Lotto tickets** (`lotto_tickets.py`): lotto.pl emails every order, and `mails.py` passes those on. After each draw she sends the
   hits and the prize for every set, Lotto and Plus. `/lotto`, the Homepage tile, the Tab5 and questions in chat use the same
   tickets (`~/pandora_lotto_tickets.json`). Other games are not checked, she says so once per order.
-- **Reminders** (`reminders.py`): `/remind za 20 minut wyjąć pranie`, `/remind jutro 9:00 ...`, or a plain
-  "przypomnij mi za godzinę ...". With a time they ring in Telegram and on the Tab5; `/remind tab5 18:30 ...`, "tylko na tab5"
+- **Reminders** (`reminders.py`): `/przypomnij za 20 minut wyjąć pranie`, `/przypomnij jutro 9:00 ...`, or a plain
+  "przypomnij mi za godzinę ...". With a time they ring in Telegram and on the Tab5; `/przypomnij tab5 18:30 ...`, "tylko na tab5"
   or the button under Pandora's answer keeps one on the Tab5 only. With just a day they come in the morning message (Tab5 only: 7:30).
-  Done or Snooze in one place clears the other. `reminders.json` gives the Tab5 the coming ones ahead of time; `/reminders` lists and deletes.
+  Done or Snooze in one place clears the other. `reminders.json` gives the Tab5 the coming ones ahead of time; `/przypomnienia` lists and deletes.
 - **Pandora on the Tab5** (`outbox.py`, inside the bot, `:8100`): the last 1000 messages to the owner with their edits and
   deletions, in `~/server/tab5/messages.json`, photos in `sent_photos/` (60 kept). Diun and the backup script report theirs to
   `POST /sent`, Uptime Kuma's are read from its database. The answers contain the balance and receipts, so only the Tab5's

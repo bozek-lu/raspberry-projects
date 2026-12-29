@@ -262,9 +262,9 @@ def day_month(iso):
 	return datetime.date.fromisoformat(iso).strftime("%d.%m")
 
 
-def weekday(iso):
+def weekday(iso, english=False):
 	day = datetime.date.fromisoformat(iso)
-	return f"{lotto.WEEKDAYS[day.weekday()]} {day.strftime('%d.%m')}"
+	return f"{(lotto.WEEKDAYS_ENGLISH if english else lotto.WEEKDAYS)[day.weekday()]} {day.strftime('%d.%m')}"
 
 
 def bets(n):
@@ -342,7 +342,7 @@ def tile_sets():
 	for ticket, left in active():
 		n = len(ticket["sets"])
 		more = f" and {len(left) - 1} more" if len(left) > 1 else ""
-		parts.append(f"{n} set{'s' if n > 1 else ''} for {weekday(left[0])}{more}{' + Plus' if ticket['plus'] else ''}")
+		parts.append(f"{n} set{'s' if n > 1 else ''} for {weekday(left[0], True)}{more}{' + Plus' if ticket['plus'] else ''}")
 	return "; ".join(parts) or None
 
 

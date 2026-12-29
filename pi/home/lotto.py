@@ -15,6 +15,7 @@ HOT_COLD_MONTHS = 6
 # Prize tier in draw-prizes -> numbers matched
 TIER_HITS = {"1": 6, "2": 5, "3": 4, "4": 3}
 WEEKDAYS = ["pon", "wt", "śr", "czw", "pt", "sob", "nd"]
+WEEKDAYS_ENGLISH = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]  # the Tab5 reads the draw time from these
 WARSAW = ZoneInfo("Europe/Warsaw")
 
 
@@ -33,7 +34,9 @@ def _local(utc):
 	return datetime.datetime.fromisoformat(utc.replace("Z", "+00:00")).astimezone(WARSAW)
 
 
-def _money(value):
+def _money(value, english=False):
+	if value >= 1_000_000 and english:
+		return f"{value / 1_000_000:g}M zł"
 	if value >= 1_000_000:
 		return f"{value / 1_000_000:g} mln zł".replace(".", ",")
 	return f"{value:,.0f} zł".replace(",", " ")
@@ -111,8 +114,8 @@ def _day(d):
 	return d["date"].strftime("%d.%m")
 
 
-def _when(d):
-	return f"{WEEKDAYS[d.weekday()]} {d.strftime('%H:%M')}"
+def _when(d, english=False):
+	return f"{(WEEKDAYS_ENGLISH if english else WEEKDAYS)[d.weekday()]} {d.strftime('%H:%M')}"
 
 
 def fetch():
@@ -140,7 +143,9 @@ def my_results(lotto, won):
 	return results
 
 
-def wins_text(won):
+def wins_text(won, english=False):
+	if english:
+		return ", ".join(f"{h} of 6: {_money(won['Lotto'][h], True)}" for h in (3, 4, 5) if h in won.get("Lotto", {}))
 	return ", ".join(f"{h} traf. {_money(won['Lotto'][h])}" for h in (3, 4, 5) if h in won.get("Lotto", {}))
 
 
@@ -180,7 +185,7 @@ def message():
 
 
 def tile():
-	# Fields for the Homepage "Lotto" tile, also shown on the Tab5
+	# Fields for the Homepage "Lotto" tile, also shown on the Tab5: in English
 	import lotto_tickets
 	d = fetch()
 	lotto, won = d["lotto"], d["won"]
@@ -192,11 +197,11 @@ def tile():
 	return {
 		"last_draw": f"{_day(draw)}: {_fmt(draw['numbers'])}",
 		"plus": _fmt(plus["numbers"]) if plus else "–",
-		"prizes": wins_text(won) or "–",
+		"prizes": wins_text(won, True) or "–",
 		"my_sets": "; ".join(filter(None, (lotto_tickets.tile_sets(), typed_in))) or "no ticket for the next draw",
-		"my_won": _money(sum(total for *_, total in sets) + sum(result["won"] for _, result in checked)),
-		"next_lotto": f"{_when(d['next_lotto'])} · {_money(d['pot'])}" + (f" (Plus {_money(d['pot_plus'])})" if d["pot_plus"] else ""),
-		"next_euro": f"{_when(d['next_euro'])} · {_money(d['euro_pot'])}",
+		"my_won": _money(sum(total for *_, total in sets) + sum(result["won"] for _, result in checked), True),
+		"next_lotto": f"{_when(d['next_lotto'], True)} · {_money(d['pot'], True)}" + (f" (Plus {_money(d['pot_plus'], True)})" if d["pot_plus"] else ""),
+		"next_euro": f"{_when(d['next_euro'], True)} · {_money(d['euro_pot'], True)}",
 		"spent_month": f"{spent['this_month_zl']} zł (last month {spent['last_month_zl']} zł)" if spent else "–",
 		"updated": datetime.datetime.now(WARSAW).strftime("%d.%m %H:%M"),
 	}

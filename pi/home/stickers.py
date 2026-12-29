@@ -29,6 +29,11 @@ COMMANDS = {
 	"status": "raspberry", "tab5": "tablet", "piano": "piano", "dieta": "chef", "posilki": "chef",
 	"maile": "box", "zadania": "computer",
 }
+# The Polish names of the commands above (the English ones still work)
+COMMANDS.update({polish: COMMANDS[english] for polish, english in {
+	"pomoc": "help", "moje_id": "whoami", "osoby": "users", "przypomnij": "remind", "przypomnienia": "reminders",
+	"kategorie": "review", "panel": "dashboard", "pianino": "piano",
+}.items()})
 # Taps on buttons, by the start of their data
 BUTTONS = {
 	"accept": "lock", "reject": "lock", "remove": "lock", "rv": "chart", "rc": "receipt", "rd": "receipt", "ph": "receipt",

@@ -1,4 +1,4 @@
-"""Telegram side of the reminders (reminders.py): /remind, the buttons, the tick every 5 seconds."""
+"""Telegram side of the reminders (reminders.py): /przypomnij, the buttons, the tick every 5 seconds."""
 import asyncio
 import logging
 import time
@@ -19,10 +19,10 @@ from echo_handler import is_owner
 SNOOZES = ((10, "10 min"), (60, "1 godz."))
 REMIND_HOW = (
 	"Powiedz mi tak:\n"
-	"/remind za 20 minut wyjąć pranie\n"
-	"/remind jutro 9:00 zadzwonić do dentysty\n"
-	"/remind w piątek kupić mi lepszą karmę (bez godziny: w porannej wiadomości)\n"
-	"/remind tab5 18:30 podlać kwiaty (tylko na ekranie Tab5)\n"
+	"/przypomnij za 20 minut wyjąć pranie\n"
+	"/przypomnij jutro 9:00 zadzwonić do dentysty\n"
+	"/przypomnij w piątek kupić mi lepszą karmę (bez godziny: w porannej wiadomości)\n"
+	"/przypomnij tab5 18:30 podlać kwiaty (tylko na ekranie Tab5)\n"
 	"Zwykłe „przypomnij mi za godzinę…” też rozumiem."
 )
 
@@ -137,7 +137,7 @@ async def reminder_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 			await query.edit_message_text(f"🗑️ {r['text']}\nZapomniałam. To akurat umiem najlepiej.")
 		else:
 			await close_reminder_message(context.bot, r, "🗑️ Usunięte")
-			await query.edit_message_text(f"🗑️ Usunięte: {r['text']}\n/reminders – reszta listy")
+			await query.edit_message_text(f"🗑️ Usunięte: {r['text']}\n/przypomnienia – reszta listy")
 	else:  # done, or minutes to snooze
 		await query.answer(await answer_reminder(context.bot, rid, int(action) if action.isdigit() else 0, time.time()))
 	await asyncio.to_thread(tab5.poke)
@@ -171,8 +171,8 @@ async def reminder_tick(context: ContextTypes.DEFAULT_TYPE):
 
 def register(application):
 	owner_filter = filters.User(user_id=owner_id())
-	application.add_handler(CommandHandler('remind', remind))
-	application.add_handler(CommandHandler('reminders', reminder_list))
+	application.add_handler(CommandHandler(['przypomnij', 'remind'], remind))
+	application.add_handler(CommandHandler(['przypomnienia', 'reminders'], reminder_list))
 	application.add_handler(CallbackQueryHandler(reminder_button, pattern=r"^rm:"))
 	reminders.publish()
 	application.job_queue.run_repeating(reminder_tick, interval=5, first=5)

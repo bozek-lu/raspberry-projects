@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -44,6 +45,23 @@ def power():
 	if flags & 0x10000:
 		return "Undervoltage since boot"
 	return "OK"
+
+
+_UNITS = {"year": "r.", "month": "mies.", "week": "tyg.", "hour": "godz.", "minute": "min"}
+
+
+def in_polish(s):
+	"""What status() says, for Pandora's messages; the Homepage and the Tab5 show the English"""
+	def unit(m):
+		n, name = m[1], m[2]
+		return f"{n} {'dzień' if n == '1' else 'dni'}" if name == "day" else f"{n} {_UNITS[name]}"
+	return {
+		**s,
+		"power": {"Undervoltage now": "za niskie napięcie", "Undervoltage since boot": "było za niskie napięcie od startu",
+			"unknown": "nie wiadomo"}.get(s["power"], s["power"]),
+		"uptime": re.sub(r"(\d+) (year|month|week|day|hour|minute)s?", unit, s["uptime"]),
+		"containers": s["containers"].replace("running", "działa"),
+	}
 
 
 def status():

@@ -35,11 +35,11 @@
             - field: tile_day
               label: Day
             - field: breakfast
-              label: Śniadanie
+              label: Breakfast
             - field: lunch
-              label: Obiad
+              label: Lunch
             - field: dinner
-              label: Kolacja
+              label: Dinner
 
     - Lotto:
         icon: /pandora/lotto.png

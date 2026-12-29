@@ -72,7 +72,7 @@ async def tab5_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 		await query.edit_message_text(f"{query.message.text}\n\n⬇️ {answer}\nDam znać, jak wstanie.")
 
 async def tab5_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-	"""/tab5: state and firmware; /tab5 update installs the latest release"""
+	"""/tab5: state and firmware; /tab5 aktualizuj (or update) installs the latest release"""
 	if not is_owner(update):
 		await update.message.reply_text(pandora.NO_ACCESS)
 		return
@@ -90,11 +90,11 @@ async def tab5_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 	up = int(st.get("uptime_s", 0))
 	fw = f"{running}" + (f" (najnowsza: {release})" if release and release != running else " – najnowsza" if release else "")
 	text = (f"🖥️ Tab5\n"
-		f"Bateria: {st.get('battery', {}).get('text', '?')}\n"
+		f"Bateria: {tab5.in_polish(st.get('battery', {}).get('text', '?'))}\n"
 		f"Wi-Fi: {st.get('rssi', '?')} dBm\n"
-		f"Działa: {up // 86400} d {up // 3600 % 24} h\n"
+		f"Działa od: {up // 86400} d {up // 3600 % 24} h\n"
 		f"Kamera: {cam}\n"
-		f"Firmware: {fw}")
+		f"Wersja: {fw}")
 	keyboard = None
 	if newer or (newer is None and release and release != running):
 		keyboard = InlineKeyboardMarkup([[InlineKeyboardButton(f"⬇️ Zainstaluj {release}", callback_data="t5:update")]])
@@ -115,14 +115,15 @@ async def tab5_watch(context: ContextTypes.DEFAULT_TYPE):
 	# Ongoing Pi trouble, listed on the Tab5 while it lasts; Telegram only when it starts
 	try:
 		s = await asyncio.to_thread(pi_status.status)
-		conditions = []
+		conditions = {}  # (level, English for the Tab5) -> Polish for Telegram
 		if s["stopped"]:
-			conditions.append(("bad", f"Stopped on homepi: {', '.join(s['stopped'])}"))
+			names = ", ".join(s["stopped"])
+			conditions["bad", f"Stopped on homepi: {names}"] = f"Na homepi nie działa: {names}"
 		if s["power"] == "Undervoltage now":
-			conditions.append(("bad", "homepi: undervoltage (check the power supply)"))
-		for level, text in notifications.set_conditions(conditions):
-			await stickers.send(context.bot, owner_id(), stickers.for_alert(level, text))
-			await context.bot.send_message(owner_id(), f"⚠️ {text}")
+			conditions["bad", "homepi: undervoltage (check the power supply)"] = "homepi ma za niskie napięcie, sprawdź zasilacz"
+		for new in notifications.set_conditions(list(conditions)):
+			await stickers.send(context.bot, owner_id(), stickers.for_alert(new[0], conditions[new]))
+			await context.bot.send_message(owner_id(), f"⚠️ {conditions[new]}")
 	except Exception as e:
 		logging.warning(f"Pi conditions failed: {e}")
 

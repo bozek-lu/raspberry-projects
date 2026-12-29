@@ -49,7 +49,7 @@ def resumed(folder):
 def tick(folder, seen, mac, send=send, now=None):
 	"""Called every minute; seen = when the PC last asked for jobs. True when it sent a wake-up packet."""
 	now = now or time.time()
-	state_path = os.path.join(folder, "budzenie.json")
+	state_path = os.path.join(folder, "wake.json")
 	try:
 		old = json.loads(read(state_path) or "{}")
 	except ValueError:
