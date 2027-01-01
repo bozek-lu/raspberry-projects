@@ -177,6 +177,8 @@ flowchart LR
   deletions, in `~/server/tab5/messages.json`, photos in `sent_photos/` (60 kept). Diun and the backup script report theirs to
   `POST /sent`, Uptime Kuma's are read from its database. The answers contain the balance and receipts, so only the Tab5's
   address and homepi itself get them, everyone else a 403. Values of tokens and passwords from `.env` are blanked.
+  What the owner and people with access write to her privately pops up there too, in a bubble (`received()`): in memory only,
+  for 2 minutes. Never from strangers, groups or edits.
   Needs Pillow in the bot's venv (`~/.venvs/telebot/bin/pip install pillow`).
 - **Remarks** (`chatter.py`): between 8:30 and 21:30 she comments on rain, piano practice, the budget and the like, only on the
   Tab5. At most 5 a day, 2 hours apart, worded by Claude. Never the balance. `python chatter.py` prints one as a test.

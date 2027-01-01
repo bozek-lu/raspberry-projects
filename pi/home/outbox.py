@@ -5,11 +5,13 @@
 - Others that send with her token: Diun (its webhook) and the backup script post to this server; Uptime Kuma's
   alerts are read from its database (kuma_alerts(), once a minute).
 - say() adds a remark meant only for the Tab5 (chatter.py).
+- received() is the other way: what was just sent to her, for a bubble on the Tab5. Kept in memory only, for ASKED_FOR.
 
 The messages have the balance, receipts and output of ! commands, so they are not in Homepage's public folder: the
 server on :8100 answers only the Tab5's address (and this Pi). Values of the bot's own keys are blanked out.
 
-  GET  /messages.json            the newest PAGE messages, newest first; ?before=<id> for older ones
+  GET  /messages.json            the newest PAGE messages, newest first; ?before=<id> for older ones. "asked": what people
+                                 sent her in the last ASKED_FOR seconds, oldest first
   GET  /photo/<id>?w=&h=         the photo of a message as raw pixels: "<width> <height>\\n", then RGB565 (little endian)
   POST /sent                     {"text": ...} or Diun's webhook, only from this Pi and its containers
 """
@@ -41,6 +43,7 @@ KEEP = 1000
 KEEP_PHOTOS = 60
 PAGE = 30
 MAX_PHOTO_SIDE = 1280
+ASKED_FOR = 120  # s
 # Containers reach the Pi from Docker's networks; the LAN is not in this range
 CONTAINERS = ipaddress.ip_network("172.16.0.0/12")
 
@@ -49,6 +52,12 @@ answering = contextvars.ContextVar("answering", default=False)
 
 # Pictures for messages that Diun, Uptime Kuma and the backup sent past the bot: tele-bot.py sends the stickers
 outside = collections.deque(maxlen=5)
+
+# What people sent her lately, for the Tab5's bubble
+_asked = collections.deque(maxlen=10)
+# Messages without words, as the bubble names them (the Tab5 is in English); the first that fits: a GIF is also a document
+ATTACHMENTS = (("photo", "Photo"), ("sticker", "Sticker"), ("animation", "GIF"), ("voice", "Voice message"), ("video_note", "Video message"),
+	("video", "Video"), ("audio", "Audio"), ("document", "File"), ("location", "Location"), ("contact", "Contact"), ("dice", "Dice"))
 
 # ⏸ ⏳ ▓ and the like: the Tab5's fonts have none of them, and it drops only emoji by itself
 NOT_ON_TAB5 = re.compile("[\u2300-\u23ff\u2500-\u25ff]+\ufe0f? ?")
@@ -135,6 +144,22 @@ def say(text):
 	return _add("remark", text)
 
 
+def received(message, name=""):
+	"""Somebody sent her this (python-telegram-bot's Message); name: who, "" for the owner"""
+	words = message.text or message.caption or ""
+	kind, label = next(((k, l) for k, l in ATTACHMENTS if getattr(message, k, None)), (None, None))
+	if label:
+		file = getattr(getattr(message, kind), "file_name", None)
+		words = f"{label}{f': {file}' if file else ''}\n{words}"
+	if not words:
+		return  # not a message: somebody pinned something and the like
+	with _lock:
+		now = time.time()
+		_asked.append({"id": max(int(now * 1000), _asked[-1]["id"] + 1 if _asked else 0), "time": int(now), "from": name,
+			"text": NOT_ON_TAB5.sub("", _clean(words))[:500]})
+	poke_soon()
+
+
 def _text_of(message):
 	"""The words of a Telegram message (Bot API's JSON: no HTML left in it)"""
 	text = message.get("text") or message.get("caption") or ""
@@ -177,7 +202,9 @@ def page(before=None):
 	items = [i for i in log["items"] if before is None or i["id"] < before]
 	shown = [{"art": stickers.for_words(i["text"]), **{k: v for k, v in i.items() if k != "message_id"},
 		"text": NOT_ON_TAB5.sub("", i["text"])} for i in items[-PAGE:]]
-	return {"last": log["last"], "more": len(items) > PAGE, "items": shown[::-1]}
+	with _lock:
+		asked = [a for a in _asked if time.time() - a["time"] < ASKED_FOR]
+	return {"last": log["last"], "more": len(items) > PAGE, "items": shown[::-1], "asked": asked}
 
 
 # ---------- photos ----------

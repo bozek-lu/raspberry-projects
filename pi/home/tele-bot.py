@@ -68,11 +68,20 @@ class CountingBot(ExtBot):
 				logging.warning(f"Not kept for the Tab5: {type(e).__name__}: {e}")
 		return result
 
+async def show_on_tab5(update):
+	"""What the owner and the people with access write to her pops up on the Tab5. Strangers cannot put words on that screen."""
+	try:
+		if isinstance(update, Update) and update.message and update.effective_user and update.effective_chat.type == "private" and is_allowed(update):
+			await asyncio.to_thread(outbox.received, update.message, "" if is_owner(update) else update.effective_user.first_name)
+	except Exception as e:
+		logging.warning(f"Not shown on the Tab5: {type(e).__name__}: {e}")
+
 class PandoraApplication(Application):
 	# What she sends while handling a message or a tap is an answer; the rest she started herself (outbox.answering)
 	async def process_update(self, update):
 		token = outbox.answering.set(True)
 		message = getattr(update, "effective_message", None)
+		await show_on_tab5(update)
 		turn = stickers.begin(getattr(message, "text", None), tap=update.callback_query.data if getattr(update, "callback_query", None) else None,
 			file=bool(getattr(message, "effective_attachment", None)))
 		try:
